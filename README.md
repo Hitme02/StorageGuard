@@ -5,9 +5,7 @@ Research prototype for **"StorageGuard: Blast-Radius-Aware Guardrails for LLM Ag
 ---
 ## Demo (Screen Recording)
 
-<p align="center">
-  <video src="https://github.com/user-attachments/assets/be7abd67-54da-45d6-861d-c648c2f7e510" width="80%" controls></video>
-</p>
+https://github.com/user-attachments/assets/be7abd67-54da-45d6-861d-c648c2f7e510
 
 ---
 
