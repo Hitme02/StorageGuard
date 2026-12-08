@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "storageguard"
-version = "1.0.0"
+version = "1.0.1"
 description = "StorageGuard: blast-radius-aware guardrails for LLM agents that administer enterprise storage, plus StorageAgentBench"
 readme = "README.md"
 license = "MIT"
