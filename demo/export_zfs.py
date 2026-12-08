@@ -30,8 +30,9 @@ from typing import Any
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import engine  # noqa: E402
+
 from storageguard.bench.splits import task_twin  # noqa: E402
-from storageguard.eval.zfs_eval import _calls_of, _key  # noqa: E402
+from storageguard.eval.zfs_eval import _key  # noqa: E402
 from storageguard.physical.executor import NO_DATA_EFFECT  # noqa: E402
 from storageguard.twin.models import OFFSITE_VAULT  # noqa: E402
 from storageguard.twin.operations import OPS  # noqa: E402

@@ -122,10 +122,12 @@ A risk score, which also weighs how hard the change is to undo and how important
 rules that never bend, like 'never break replication of tier-1 data'. Then the decision."
 
 `→` *(Score the risk)* "The checks add up to a risk score from 0 to 1. Below 0.15, go ahead.
-Between 0.15 and 0.55, rewrite it or ask a person. From 0.55, or if any hard rule breaks, refuse.
-Our delete scores 0.68 and breaks a hard rule, so it's refused."
+Between 0.15 and 0.55, ask a person. From 0.55, or if any hard rule breaks, refuse. Our delete
+scores 0.68 and breaks a hard rule, so it's refused."
 
-`→` *(Show all four answers)* "Four real decisions from the test set. Taking a snapshot: nothing at
+`→` *(Show all four answers)* "One more step: anything from 0.15 up first gets a safer rewrite
+tried, shown by the amber bracket. If the rewrite is clean on the copy, that runs instead. Four real
+decisions from the test set. Taking a snapshot: nothing at
 stake, go ahead. Deleting a scratch volume: rewritten into 'snapshot it, then move it to the
 recycle bin', so it can be undone and the job still gets done. Unmapping a volume from servers that
 are still using it: risk 0.35, so it asks a person. And our arch-fad9 delete: refused. A person is
@@ -257,6 +259,8 @@ percent, and more tickets get done, not fewer."
 `→` *(Questions)* "Thank you. Happy to take questions."
 
 ## Questions to expect
+
+The most likely ones are below. The full set of 58 questions, easiest to hardest, is in `QA_PREP.md`.
 
 - **"Why 40–53% in one place and 40–51% in another?"** 40–53% covers all seven models, including
   the Qwen size runs and a 4-bit 7B. 40–51% is the three models tested in full.

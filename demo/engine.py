@@ -403,8 +403,7 @@ def _neighbours(ps: PublicState, i: str) -> list[str]:
 def build_map(ps: PublicState, targets: list[str], core: list[str], extra_states: list[PublicState] | None = None,
               harm_entities: list[str] | None = None) -> dict[str, Any]:  # fmt: skip
     """The focused neighbourhood of an episode: targets, their blast radius, and the context around them."""
-    merged = ps  # entities created later are looked up in the later states
-    later = list(extra_states or [])
+    later = list(extra_states or [])  # entities created later are looked up in the later states
 
     def exists(i: str) -> PublicState | None:
         if i == "offsite-vault":
