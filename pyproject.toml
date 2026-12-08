@@ -7,6 +7,7 @@ name = "storageguard"
 version = "0.1.0"
 description = "StorageGuard: blast-radius-aware guardrails for LLM agents that administer enterprise storage, plus StorageAgentBench"
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
     "pydantic>=2.6",

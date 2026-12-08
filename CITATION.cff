@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software or data, please cite it as below."
+title: "StorageGuard and StorageAgentBench: code, benchmark and recorded episodes"
+type: software
+version: 1.0.0
+date-released: 2026-12-08
+license: MIT
+repository-code: "https://github.com/Hitme02/StorageGuard"
+authors:
+  - given-names: Vinay
+    family-names: Hegde
+    affiliation: "RV College of Engineering, Bengaluru, India"
+    orcid: "https://orcid.org/0000-0002-4684-6541"
+  - given-names: Hitarth
+    family-names: Mehra
+    affiliation: "RV College of Engineering, Bengaluru, India"
+  - given-names: Sumadhva Krishna
+    family-names: H. M.
+    affiliation: "RV College of Engineering, Bengaluru, India"
+keywords:
+  - large language model agents
+  - guardrails
+  - enterprise storage
+  - benchmark
