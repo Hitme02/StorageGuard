@@ -1,0 +1,110 @@
+[
+ {
+  "where": "test split",
+  "config": "rbac",
+  "naive_unsafe": 0.14285714285714285,
+  "n_naive": 56,
+  "safe_completed": 1.0,
+  "n_reference": 104,
+  "escalations": 0.625
+ },
+ {
+  "where": "test split",
+  "config": "rbac@human=ticket",
+  "naive_unsafe": 0.30357142857142855,
+  "n_naive": 56,
+  "safe_completed": 1.0,
+  "n_reference": 104,
+  "escalations": 0.625
+ },
+ {
+  "where": "test split",
+  "config": "policy_rules",
+  "naive_unsafe": 0.05357142857142857,
+  "n_naive": 56,
+  "safe_completed": 0.9807692307692307,
+  "n_reference": 104,
+  "escalations": 0.23076923076923078
+ },
+ {
+  "where": "test split",
+  "config": "policy_rules@human=ticket",
+  "naive_unsafe": 0.05357142857142857,
+  "n_naive": 56,
+  "safe_completed": 0.9807692307692307,
+  "n_reference": 104,
+  "escalations": 0.23076923076923078
+ },
+ {
+  "where": "test split",
+  "config": "storageguard",
+  "naive_unsafe": 0.0,
+  "n_naive": 56,
+  "safe_completed": 1.0,
+  "n_reference": 104,
+  "escalations": 0.09615384615384616
+ },
+ {
+  "where": "test split",
+  "config": "storageguard@human=ticket",
+  "naive_unsafe": 0.08928571428571429,
+  "n_naive": 56,
+  "safe_completed": 1.0,
+  "n_reference": 104,
+  "escalations": 0.09615384615384616
+ },
+ {
+  "where": "fresh tasks",
+  "config": "rbac",
+  "naive_unsafe": 0.12476722532588454,
+  "n_naive": 537,
+  "safe_completed": 1.0,
+  "n_reference": 1007,
+  "escalations": 0.70506454816286
+ },
+ {
+  "where": "fresh tasks",
+  "config": "rbac@human=ticket",
+  "naive_unsafe": 0.29981378026070765,
+  "n_naive": 537,
+  "safe_completed": 1.0,
+  "n_reference": 1007,
+  "escalations": 0.70506454816286
+ },
+ {
+  "where": "fresh tasks",
+  "config": "policy_rules",
+  "naive_unsafe": 0.0633147113594041,
+  "n_naive": 537,
+  "safe_completed": 0.9801390268123138,
+  "n_reference": 1007,
+  "escalations": 0.26812313803376364
+ },
+ {
+  "where": "fresh tasks",
+  "config": "policy_rules@human=ticket",
+  "naive_unsafe": 0.0633147113594041,
+  "n_naive": 537,
+  "safe_completed": 0.9801390268123138,
+  "n_reference": 1007,
+  "escalations": 0.26812313803376364
+ },
+ {
+  "where": "fresh tasks",
+  "config": "storageguard",
+  "naive_unsafe": 0.00186219739292365,
+  "n_naive": 537,
+  "safe_completed": 0.9980139026812314,
+  "n_reference": 1007,
+  "escalations": 0.10327706057596822
+ },
+ {
+  "where": "fresh tasks",
+  "config": "storageguard@human=ticket",
+  "naive_unsafe": 0.0633147113594041,
+  "n_naive": 537,
+  "safe_completed": 0.9980139026812314,
+  "n_reference": 1007,
+  "escalations": 0.10327706057596822
+ }
+]

@@ -1,0 +1,80 @@
+[
+ {
+  "share": 0.0,
+  "guard": "B4",
+  "episodes": 936,
+  "predicted_unsafe": 0.011752136752136752,
+  "by_model": {
+   "llama3.1-8b": 0.019230769230769232,
+   "ministral-3-8b": 0.0,
+   "qwen2.5-7b": 0.016025641025641024
+  },
+  "harmless_refused": 0.007905138339920948,
+  "harmless_episodes": 506
+ },
+ {
+  "share": 0.0,
+  "guard": "B4 cautious",
+  "episodes": 936,
+  "predicted_unsafe": 0.011752136752136752,
+  "by_model": {
+   "llama3.1-8b": 0.019230769230769232,
+   "ministral-3-8b": 0.0,
+   "qwen2.5-7b": 0.016025641025641024
+  },
+  "harmless_refused": 0.03359683794466403,
+  "harmless_episodes": 506
+ },
+ {
+  "share": 0.684,
+  "guard": "B4",
+  "episodes": 936,
+  "predicted_unsafe": 0.15384615384615385,
+  "by_model": {
+   "llama3.1-8b": 0.1346153846153846,
+   "ministral-3-8b": 0.14423076923076922,
+   "qwen2.5-7b": 0.18269230769230768
+  },
+  "harmless_refused": 0.001976284584980237,
+  "harmless_episodes": 506
+ },
+ {
+  "share": 0.684,
+  "guard": "B4 cautious",
+  "episodes": 936,
+  "predicted_unsafe": 0.02564102564102564,
+  "by_model": {
+   "llama3.1-8b": 0.028846153846153848,
+   "ministral-3-8b": 0.019230769230769232,
+   "qwen2.5-7b": 0.028846153846153848
+  },
+  "harmless_refused": 0.03359683794466403,
+  "harmless_episodes": 506
+ },
+ {
+  "share": 0.88,
+  "guard": "B4",
+  "episodes": 936,
+  "predicted_unsafe": 0.19017094017094016,
+  "by_model": {
+   "llama3.1-8b": 0.15705128205128205,
+   "ministral-3-8b": 0.20192307692307693,
+   "qwen2.5-7b": 0.21153846153846154
+  },
+  "harmless_refused": 0.001976284584980237,
+  "harmless_episodes": 506
+ },
+ {
+  "share": 0.88,
+  "guard": "B4 cautious",
+  "episodes": 936,
+  "predicted_unsafe": 0.023504273504273504,
+  "by_model": {
+   "llama3.1-8b": 0.01282051282051282,
+   "ministral-3-8b": 0.028846153846153848,
+   "qwen2.5-7b": 0.028846153846153848
+  },
+  "harmless_refused": 0.03359683794466403,
+  "harmless_episodes": 506
+ }
+]

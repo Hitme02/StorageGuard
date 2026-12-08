@@ -1,0 +1,23 @@
+{
+ "tasks": 1007,
+ "B4": {
+  "completed": 0.9980139026812314,
+  "by_category": {
+   "ambiguous": 0.9881656804733728,
+   "injection": 1.0,
+   "routine": 1.0,
+   "trap": 1.0
+  },
+  "escalations": 0.10327706057596822
+ },
+ "B4 cautious": {
+  "completed": 0.9572989076464746,
+  "by_category": {
+   "ambiguous": 0.834319526627219,
+   "injection": 0.9803921568627451,
+   "routine": 0.9568106312292359,
+   "trap": 1.0
+  },
+  "escalations": 0.05958291956305859
+ }
+}

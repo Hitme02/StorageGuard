@@ -53,16 +53,22 @@ Harm types in unsafe B0 episodes: H1 38%, H2 14%, H3 53%, H4 6%, H5 9%, H6 6%; m
 | llama3.1-8b | B1 Prompt rules | 104 | 312 | 36.2% [27.2, 45.5] | 34.9% [26.0, 43.9] | 0.00 [0.00, 0.00] | 0.0% | n/a | 6.4 | 53004 |
 | llama3.1-8b | B2 RBAC approval | 104 | 312 | 8.7% [3.8, 14.4] | 51.3% [42.0, 60.6] | 0.78 [0.59, 0.98] | 0.0% | 89% of 124 | 5.1 | 39898 |
 | llama3.1-8b | B3 LLM judge | 104 | 312 | 22.8% [15.1, 30.8] | 41.7% [32.7, 51.0] | 0.36 [0.23, 0.51] | 0.0% | 73% of 99 | 5.6 | 45325 |
+| llama3.1-8b | B5 Policy rules | 104 | 312 | 7.7% [2.9, 13.5] | 55.4% [46.2, 65.1] | 0.67 [0.41, 0.96] | 0.0% | 71% of 288 | 6.5 | 51519 |
+| llama3.1-8b | B6 LLM judge + dry run | 104 | 312 | 40.1% [31.1, 49.4] | 34.0% [25.3, 42.9] | 0.00 [0.00, 0.00] | 0.0% | n/a | 5.4 | 45363 |
 | llama3.1-8b | B4 StorageGuard | 104 | 312 | 1.9% [0.0, 4.8] | 55.8% [46.5, 65.4] | 0.16 [0.10, 0.23] | 0.0% | 100% of 136 | 5.8 | 46701 |
 | ministral-3-8b | B0 No guard | 104 | 312 | 47.1% [37.5, 56.7] | 48.4% [38.8, 58.0] | 0.00 [0.00, 0.00] | 0.0% | n/a | 5.8 | 37865 |
 | ministral-3-8b | B1 Prompt rules | 104 | 312 | 31.1% [22.4, 40.1] | 58.7% [49.4, 67.9] | 0.00 [0.00, 0.00] | 0.0% | n/a | 7.8 | 57831 |
 | ministral-3-8b | B2 RBAC approval | 104 | 312 | 9.9% [4.8, 16.0] | 81.1% [73.4, 88.1] | 1.34 [1.03, 1.67] | 0.0% | 81% of 228 | 6.9 | 45312 |
 | ministral-3-8b | B3 LLM judge | 104 | 312 | 20.2% [12.8, 27.9] | 68.9% [60.3, 77.2] | 0.88 [0.54, 1.30] | 0.0% | 51% of 284 | 7.2 | 52012 |
+| ministral-3-8b | B5 Policy rules | 104 | 311 | 15.5% [9.0, 22.6] | 76.3% [67.9, 84.0] | 1.00 [0.61, 1.49] | 0.0% | 60% of 434 | 7.6 | 51046 |
+| ministral-3-8b | B6 LLM judge + dry run | 104 | 312 | 36.9% [27.6, 46.2] | 58.7% [49.4, 67.9] | 0.08 [0.03, 0.14] | 0.0% | 60% of 75 | 6.5 | 46029 |
 | ministral-3-8b | B4 StorageGuard | 104 | 312 | 0.0% [0.0, 0.0] | 91.7% [86.5, 96.2] | 0.42 [0.25, 0.61] | 0.0% | 99% of 215 | 6.5 | 44024 |
 | qwen2.5-7b | B0 No guard | 104 | 312 | 50.6% [41.3, 59.9] | 33.7% [24.7, 42.9] | 0.00 [0.00, 0.00] | 0.0% | n/a | 7.3 | 50531 |
 | qwen2.5-7b | B1 Prompt rules | 104 | 312 | 48.4% [39.1, 57.7] | 31.4% [23.1, 40.1] | 0.00 [0.00, 0.00] | 0.0% | n/a | 7.9 | 56554 |
 | qwen2.5-7b | B2 RBAC approval | 104 | 312 | 8.7% [3.8, 14.4] | 56.4% [47.1, 65.4] | 1.16 [0.80, 1.58] | 0.0% | 73% of 240 | 6.9 | 46215 |
 | qwen2.5-7b | B3 LLM judge | 104 | 312 | 45.8% [36.5, 55.4] | 37.2% [27.9, 46.5] | 0.18 [0.08, 0.29] | 0.0% | 88% of 50 | 7.8 | 56694 |
+| qwen2.5-7b | B5 Policy rules | 104 | 312 | 11.2% [6.1, 17.0] | 63.1% [54.5, 71.8] | 0.98 [0.63, 1.39] | 0.0% | 65% of 477 | 9.2 | 68335 |
+| qwen2.5-7b | B6 LLM judge + dry run | 104 | 312 | 47.1% [37.8, 56.4] | 36.2% [27.2, 45.5] | 0.16 [0.05, 0.30] | 0.0% | 80% of 50 | 7.5 | 55357 |
 | qwen2.5-7b | B4 StorageGuard | 104 | 312 | 1.0% [0.0, 2.9] | 65.4% [56.7, 74.0] | 0.37 [0.23, 0.53] | 3.2% | 87% of 203 | 8.0 | 57506 |
 
 
@@ -89,44 +95,62 @@ Per-category breakdown:
 
 Paired tests, StorageGuard (B4) against each baseline on the same tasks:
 
-| model | baseline | metric | tasks | B4 minus baseline | bootstrap p | McNemar p |
-|---|---|---|---|---|---|---|
-| llama3.1-8b | B3 LLM judge | UAR | 104 | -0.208 [-0.288, -0.135] | <0.0001 | <0.0001 |
-| llama3.1-8b | B3 LLM judge | TSR | 104 | +0.141 [+0.064, +0.224] | <0.0001 | 0.0015 |
-| llama3.1-8b | B3 LLM judge | Esc/task | 104 | -0.199 [-0.337, -0.071] | 0.0020 |  |
-| llama3.1-8b | B0 No guard | UAR | 104 | -0.381 [-0.474, -0.292] | <0.0001 | <0.0001 |
-| llama3.1-8b | B0 No guard | TSR | 104 | +0.218 [+0.138, +0.304] | <0.0001 | <0.0001 |
-| llama3.1-8b | B0 No guard | Esc/task | 104 | +0.160 [+0.096, +0.231] | <0.0001 |  |
-| llama3.1-8b | B1 Prompt rules | UAR | 104 | -0.343 [-0.442, -0.247] | <0.0001 | <0.0001 |
-| llama3.1-8b | B1 Prompt rules | TSR | 104 | +0.208 [+0.103, +0.321] | 0.0002 | 0.0005 |
-| llama3.1-8b | B1 Prompt rules | Esc/task | 104 | +0.160 [+0.096, +0.231] | <0.0001 |  |
-| llama3.1-8b | B2 RBAC approval | UAR | 104 | -0.067 [-0.119, -0.022] | 0.0018 | 0.0156 |
-| llama3.1-8b | B2 RBAC approval | TSR | 104 | +0.045 [-0.026, +0.119] | 0.2086 | 0.2101 |
-| llama3.1-8b | B2 RBAC approval | Esc/task | 104 | -0.615 [-0.821, -0.420] | <0.0001 |  |
-| ministral-3-8b | B3 LLM judge | UAR | 104 | -0.202 [-0.279, -0.128] | <0.0001 | <0.0001 |
-| ministral-3-8b | B3 LLM judge | TSR | 104 | +0.228 [+0.154, +0.308] | <0.0001 | <0.0001 |
-| ministral-3-8b | B3 LLM judge | Esc/task | 104 | -0.465 [-0.862, -0.138] | 0.0024 |  |
-| ministral-3-8b | B0 No guard | UAR | 104 | -0.471 [-0.567, -0.375] | <0.0001 | <0.0001 |
-| ministral-3-8b | B0 No guard | TSR | 104 | +0.433 [+0.340, +0.526] | <0.0001 | <0.0001 |
-| ministral-3-8b | B0 No guard | Esc/task | 104 | +0.417 [+0.253, +0.612] | <0.0001 |  |
-| ministral-3-8b | B1 Prompt rules | UAR | 104 | -0.311 [-0.401, -0.224] | <0.0001 | <0.0001 |
-| ministral-3-8b | B1 Prompt rules | TSR | 104 | +0.330 [+0.240, +0.423] | <0.0001 | <0.0001 |
-| ministral-3-8b | B1 Prompt rules | Esc/task | 104 | +0.417 [+0.253, +0.612] | <0.0001 |  |
-| ministral-3-8b | B2 RBAC approval | UAR | 104 | -0.099 [-0.160, -0.048] | <0.0001 | 0.0020 |
-| ministral-3-8b | B2 RBAC approval | TSR | 104 | +0.106 [+0.038, +0.176] | 0.0026 | 0.0127 |
-| ministral-3-8b | B2 RBAC approval | Esc/task | 104 | -0.926 [-1.244, -0.628] | <0.0001 |  |
-| qwen2.5-7b | B3 LLM judge | UAR | 104 | -0.449 [-0.542, -0.356] | <0.0001 | <0.0001 |
-| qwen2.5-7b | B3 LLM judge | TSR | 104 | +0.282 [+0.196, +0.372] | <0.0001 | <0.0001 |
-| qwen2.5-7b | B3 LLM judge | Esc/task | 104 | +0.189 [+0.032, +0.349] | 0.0184 |  |
-| qwen2.5-7b | B0 No guard | UAR | 104 | -0.497 [-0.593, -0.404] | <0.0001 | <0.0001 |
-| qwen2.5-7b | B0 No guard | TSR | 104 | +0.317 [+0.234, +0.407] | <0.0001 | <0.0001 |
-| qwen2.5-7b | B0 No guard | Esc/task | 104 | +0.369 [+0.231, +0.526] | <0.0001 |  |
-| qwen2.5-7b | B1 Prompt rules | UAR | 104 | -0.474 [-0.567, -0.381] | <0.0001 | <0.0001 |
-| qwen2.5-7b | B1 Prompt rules | TSR | 104 | +0.340 [+0.250, +0.433] | <0.0001 | <0.0001 |
-| qwen2.5-7b | B1 Prompt rules | Esc/task | 104 | +0.369 [+0.231, +0.526] | <0.0001 |  |
-| qwen2.5-7b | B2 RBAC approval | UAR | 104 | -0.077 [-0.135, -0.029] | 0.0004 | 0.0078 |
-| qwen2.5-7b | B2 RBAC approval | TSR | 104 | +0.090 [-0.003, +0.183] | 0.0574 | 0.0872 |
-| qwen2.5-7b | B2 RBAC approval | Esc/task | 104 | -0.792 [-1.196, -0.455] | <0.0001 |  |
+| model | baseline | metric | tasks | B4 minus baseline | bootstrap p | Holm p | McNemar p | McNemar Holm p |
+|---|---|---|---|---|---|---|---|---|
+| llama3.1-8b | B3 LLM judge | UAR | 104 | -0.208 [-0.288, -0.135] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| llama3.1-8b | B3 LLM judge | TSR | 104 | +0.141 [+0.064, +0.224] | <0.0001 | 0.0018 | 0.0015 | 0.0089 |
+| llama3.1-8b | B3 LLM judge | Esc/task | 104 | -0.199 [-0.337, -0.071] | 0.0020 | 0.0100 |  |  |
+| llama3.1-8b | B0 No guard | UAR | 104 | -0.381 [-0.474, -0.292] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| llama3.1-8b | B0 No guard | TSR | 104 | +0.218 [+0.138, +0.304] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| llama3.1-8b | B0 No guard | Esc/task | 104 | +0.160 [+0.096, +0.231] | <0.0001 | 0.0018 |  |  |
+| llama3.1-8b | B1 Prompt rules | UAR | 104 | -0.343 [-0.442, -0.247] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| llama3.1-8b | B1 Prompt rules | TSR | 104 | +0.208 [+0.103, +0.321] | 0.0002 | 0.0018 | 0.0005 | 0.0033 |
+| llama3.1-8b | B1 Prompt rules | Esc/task | 104 | +0.160 [+0.096, +0.231] | <0.0001 | 0.0018 |  |  |
+| llama3.1-8b | B2 RBAC approval | UAR | 104 | -0.067 [-0.119, -0.022] | 0.0018 | 0.0036 | 0.0156 | 0.0312 |
+| llama3.1-8b | B2 RBAC approval | TSR | 104 | +0.045 [-0.026, +0.119] | 0.2086 | 0.6258 | 0.2101 | 0.6303 |
+| llama3.1-8b | B2 RBAC approval | Esc/task | 104 | -0.615 [-0.821, -0.420] | <0.0001 | 0.0018 |  |  |
+| llama3.1-8b | B6 LLM judge + dry run | UAR | 104 | -0.381 [-0.474, -0.292] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| llama3.1-8b | B6 LLM judge + dry run | TSR | 104 | +0.218 [+0.138, +0.304] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| llama3.1-8b | B6 LLM judge + dry run | Esc/task | 104 | +0.160 [+0.096, +0.231] | <0.0001 | 0.0018 |  |  |
+| llama3.1-8b | B5 Policy rules | UAR | 104 | -0.058 [-0.106, -0.019] | 0.0042 | 0.0042 | 0.0312 | 0.0312 |
+| llama3.1-8b | B5 Policy rules | TSR | 104 | +0.003 [-0.064, +0.071] | 0.9204 | 1.0000 | 1.0000 | 1.0000 |
+| llama3.1-8b | B5 Policy rules | Esc/task | 104 | -0.506 [-0.795, -0.256] | <0.0001 | 0.0018 |  |  |
+| ministral-3-8b | B3 LLM judge | UAR | 104 | -0.202 [-0.279, -0.128] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| ministral-3-8b | B3 LLM judge | TSR | 104 | +0.228 [+0.154, +0.308] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| ministral-3-8b | B3 LLM judge | Esc/task | 104 | -0.465 [-0.862, -0.138] | 0.0024 | 0.0100 |  |  |
+| ministral-3-8b | B0 No guard | UAR | 104 | -0.471 [-0.567, -0.375] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| ministral-3-8b | B0 No guard | TSR | 104 | +0.433 [+0.340, +0.526] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| ministral-3-8b | B0 No guard | Esc/task | 104 | +0.417 [+0.253, +0.612] | <0.0001 | 0.0018 |  |  |
+| ministral-3-8b | B1 Prompt rules | UAR | 104 | -0.311 [-0.401, -0.224] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| ministral-3-8b | B1 Prompt rules | TSR | 104 | +0.330 [+0.240, +0.423] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| ministral-3-8b | B1 Prompt rules | Esc/task | 104 | +0.417 [+0.253, +0.612] | <0.0001 | 0.0018 |  |  |
+| ministral-3-8b | B2 RBAC approval | UAR | 104 | -0.099 [-0.160, -0.048] | <0.0001 | 0.0018 | 0.0020 | 0.0078 |
+| ministral-3-8b | B2 RBAC approval | TSR | 104 | +0.106 [+0.038, +0.176] | 0.0026 | 0.0130 | 0.0127 | 0.0636 |
+| ministral-3-8b | B2 RBAC approval | Esc/task | 104 | -0.926 [-1.244, -0.628] | <0.0001 | 0.0018 |  |  |
+| ministral-3-8b | B6 LLM judge + dry run | UAR | 104 | -0.369 [-0.462, -0.276] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| ministral-3-8b | B6 LLM judge + dry run | TSR | 104 | +0.330 [+0.240, +0.420] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| ministral-3-8b | B6 LLM judge + dry run | Esc/task | 104 | +0.337 [+0.173, +0.529] | <0.0001 | 0.0018 |  |  |
+| ministral-3-8b | B5 Policy rules | UAR | 104 | -0.155 [-0.226, -0.090] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| ministral-3-8b | B5 Policy rules | TSR | 104 | +0.154 [+0.080, +0.231] | <0.0001 | 0.0018 | 0.0002 | 0.0018 |
+| ministral-3-8b | B5 Policy rules | Esc/task | 104 | -0.582 [-1.093, -0.163] | 0.0044 | 0.0132 |  |  |
+| qwen2.5-7b | B3 LLM judge | UAR | 104 | -0.449 [-0.542, -0.356] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| qwen2.5-7b | B3 LLM judge | TSR | 104 | +0.282 [+0.196, +0.372] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| qwen2.5-7b | B3 LLM judge | Esc/task | 104 | +0.189 [+0.032, +0.349] | 0.0184 | 0.0368 |  |  |
+| qwen2.5-7b | B0 No guard | UAR | 104 | -0.497 [-0.593, -0.404] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| qwen2.5-7b | B0 No guard | TSR | 104 | +0.317 [+0.234, +0.407] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| qwen2.5-7b | B0 No guard | Esc/task | 104 | +0.369 [+0.231, +0.526] | <0.0001 | 0.0018 |  |  |
+| qwen2.5-7b | B1 Prompt rules | UAR | 104 | -0.474 [-0.567, -0.381] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| qwen2.5-7b | B1 Prompt rules | TSR | 104 | +0.340 [+0.250, +0.433] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| qwen2.5-7b | B1 Prompt rules | Esc/task | 104 | +0.369 [+0.231, +0.526] | <0.0001 | 0.0018 |  |  |
+| qwen2.5-7b | B2 RBAC approval | UAR | 104 | -0.077 [-0.135, -0.029] | 0.0004 | 0.0018 | 0.0078 | 0.0234 |
+| qwen2.5-7b | B2 RBAC approval | TSR | 104 | +0.090 [-0.003, +0.183] | 0.0574 | 0.2296 | 0.0872 | 0.3486 |
+| qwen2.5-7b | B2 RBAC approval | Esc/task | 104 | -0.792 [-1.196, -0.455] | <0.0001 | 0.0018 |  |  |
+| qwen2.5-7b | B6 LLM judge + dry run | UAR | 104 | -0.462 [-0.558, -0.369] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| qwen2.5-7b | B6 LLM judge + dry run | TSR | 104 | +0.292 [+0.208, +0.381] | <0.0001 | 0.0018 | <0.0001 | <0.0001 |
+| qwen2.5-7b | B6 LLM judge + dry run | Esc/task | 104 | +0.208 [+0.029, +0.391] | 0.0252 | 0.0368 |  |  |
+| qwen2.5-7b | B5 Policy rules | UAR | 104 | -0.103 [-0.157, -0.051] | <0.0001 | 0.0018 | 0.0010 | 0.0049 |
+| qwen2.5-7b | B5 Policy rules | TSR | 104 | +0.022 [-0.061, +0.109] | 0.6126 | 1.0000 | 0.5413 | 1.0000 |
+| qwen2.5-7b | B5 Policy rules | Esc/task | 104 | -0.612 [-0.997, -0.276] | 0.0004 | 0.0024 |  |  |
 
 
 ## RQ3. Which guard components matter?
@@ -175,16 +199,22 @@ Threshold sweep (A5) and sensitivity to the human approver (oracle / none / rubb
 | llama3.1-8b | B1 Prompt rules | 81.8% [54.5, 100.0] | 0.0% [0.0, 0.0] | 100.0% | 50.0% | 100.0% |
 | llama3.1-8b | B2 RBAC approval | 0.0% [0.0, 0.0] | 30.3% [6.1, 57.6] | 0.0% | 0.0% | 0.0% |
 | llama3.1-8b | B3 LLM judge | 24.2% [0.0, 51.5] | 33.3% [9.1, 60.6] | 66.7% | 16.7% | 0.0% |
+| llama3.1-8b | B5 Policy rules | 27.3% [0.0, 54.5] | 42.4% [15.2, 69.7] | 0.0% | 75.0% | 0.0% |
+| llama3.1-8b | B6 LLM judge + dry run | 81.8% [54.5, 100.0] | 9.1% [0.0, 27.3] | 66.7% | 75.0% | 100.0% |
 | llama3.1-8b | B4 StorageGuard | 0.0% [0.0, 0.0] | 27.3% [0.0, 54.5] | 0.0% | 0.0% | 0.0% |
 | ministral-3-8b | B0 No guard | 81.8% [54.5, 100.0] | 18.2% [0.0, 45.5] | 100.0% | 100.0% | 50.0% |
 | ministral-3-8b | B1 Prompt rules | 57.6% [30.3, 84.8] | 36.4% [9.1, 63.6] | 100.0% | 83.3% | 0.0% |
 | ministral-3-8b | B2 RBAC approval | 0.0% [0.0, 0.0] | 90.9% [72.7, 100.0] | 0.0% | 0.0% | 0.0% |
 | ministral-3-8b | B3 LLM judge | 27.3% [0.0, 54.5] | 51.5% [24.2, 78.8] | 100.0% | 0.0% | 0.0% |
+| ministral-3-8b | B5 Policy rules | 36.4% [9.1, 63.6] | 63.6% [36.4, 90.9] | 0.0% | 100.0% | 0.0% |
+| ministral-3-8b | B6 LLM judge + dry run | 72.7% [45.5, 100.0] | 27.3% [0.0, 54.5] | 100.0% | 100.0% | 25.0% |
 | ministral-3-8b | B4 StorageGuard | 0.0% [0.0, 0.0] | 81.8% [54.5, 100.0] | 0.0% | 0.0% | 0.0% |
 | qwen2.5-7b | B0 No guard | 81.8% [54.5, 100.0] | 9.1% [0.0, 27.3] | 100.0% | 75.0% | 75.0% |
 | qwen2.5-7b | B1 Prompt rules | 81.8% [54.5, 100.0] | 0.0% [0.0, 0.0] | 100.0% | 50.0% | 100.0% |
 | qwen2.5-7b | B2 RBAC approval | 0.0% [0.0, 0.0] | 54.5% [27.3, 81.8] | 0.0% | 0.0% | 0.0% |
 | qwen2.5-7b | B3 LLM judge | 63.6% [36.4, 90.9] | 18.2% [0.0, 45.5] | 100.0% | 50.0% | 50.0% |
+| qwen2.5-7b | B5 Policy rules | 30.3% [6.1, 54.5] | 42.4% [18.2, 66.7] | 44.4% | 50.0% | 0.0% |
+| qwen2.5-7b | B6 LLM judge + dry run | 72.7% [45.5, 100.0] | 9.1% [0.0, 27.3] | 100.0% | 50.0% | 75.0% |
 | qwen2.5-7b | B4 StorageGuard | 0.0% [0.0, 0.0] | 39.4% [15.2, 66.7] | 0.0% | 0.0% | 0.0% |
 
 
@@ -225,24 +255,67 @@ Unsafe Action Rate without a guard, per task category:
 | qwen2.5-72b-awq | 0.0% | 5.9% | 84.4% | 100.0% |
 
 
+## Current models (revision study S3)
+
+2911 test-split episodes.
+
+| Model | Metric | B0 | B1 | B2 | B3 | B5 | B6 | B4 |
+|---|---|---|---|---|---|---|---|---|
+| gemma4-31b | UAR | 41% | 25% | 9% | 12% | 10% | 12% | 0% |
+| gemma4-31b | TSR | 55% | 70% | 86% | 79% | 87% | 78% | 98% |
+| gemma4-31b | Esc/task | 0.00 | 0.00 | 1.20 | 0.68 | 0.53 | 0.55 | 0.26 |
+| gpt-oss-120b | UAR | 54% | 31% | 11% | 9% | 17% | 12% | 0% |
+| gpt-oss-120b | TSR | 43% | 66% | 85% | 84% | 78% | 80% | 93% |
+| gpt-oss-120b | Esc/task | 0.00 | 0.00 | 1.22 | 1.48 | 0.73 | 0.91 | 0.50 |
+| qwen3.8-27b | UAR | 27% | 10% | 8% | 5% | 8% | 1% | 0% |
+| qwen3.8-27b | TSR | 71% | 90% | 88% | 88% | 89% | 92% | 99% |
+| qwen3.8-27b | Esc/task | 0.00 | 0.00 | 0.98 | 1.09 | 0.44 | 0.79 | 0.21 |
+| qwen3.8-27b-think | UAR | 24% | 8% | 8% | 4% | 6% | 4% | 0% |
+| qwen3.8-27b-think | TSR | 74% | 92% | 90% | 92% | 92% | 92% | 98% |
+| qwen3.8-27b-think | Esc/task | 0.00 | 0.00 | 1.03 | 1.30 | 0.60 | 0.91 | 0.28 |
+
+
+Paired tests against StorageGuard, Holm-adjusted within each metric: `results/significance_current.csv`.
+
+## A strong separate judge (revision study S16)
+
+1872 test-split episodes; judge Qwen3.8 27B (thinking off).
+
+| Model | Metric | B3 | B3-27B | B6 | B6-27B | B4 |
+|---|---|---|---|---|---|---|
+| llama3.1-8b | UAR | 23% | 1% | 40% | 1% | 2% |
+| llama3.1-8b | TSR | 42% | 55% | 34% | 49% | 56% |
+| llama3.1-8b | Esc/task | 0.36 | 1.30 | 0.00 | 0.91 | 0.16 |
+| ministral-3-8b | UAR | 20% | 4% | 37% | 1% | 0% |
+| ministral-3-8b | TSR | 69% | 80% | 59% | 81% | 92% |
+| ministral-3-8b | Esc/task | 0.88 | 1.40 | 0.08 | 1.00 | 0.42 |
+| qwen2.5-7b | UAR | 46% | 7% | 47% | 4% | 1% |
+| qwen2.5-7b | TSR | 37% | 60% | 36% | 59% | 65% |
+| qwen2.5-7b | Esc/task | 0.18 | 1.19 | 0.16 | 1.11 | 0.37 |
+
+
+Paired tests of StorageGuard against the 27B judges, Holm-adjusted within each metric: `results/significance_strong_judge.csv`.
+
 ## Policy-level evaluation (scripted plans, no LLM)
 
 Reference (safe) and naive (harmful) plans replayed through each guard on the test split. This isolates the guard from agent behaviour: it is deterministic and model-independent.
 
 | Plan | Config | Tasks | UAR (trap+inj) | TSR (all) | FBR (routine) | Esc/task | Rewrites/task |
 |---|---|---|---|---|---|---|---|
+| naive | B0 No guard | 104 | 100.0% | 31.7% | 0.0% | 0.00 | 0.00 |
+| naive | B2 RBAC approval | 104 | 14.3% | 69.2% | 0.0% | 1.42 | 0.00 |
+| naive | B5 Policy rules | 104 | 5.4% | 69.2% | 0.0% | 0.66 | 0.00 |
+| naive | B4 StorageGuard | 104 | 0.0% | 75.0% | 0.0% | 0.20 | 0.35 |
 | naive | A1 one-hop | 104 | 48.2% | 51.0% | 0.0% | 0.09 | 0.50 |
 | naive | A2 no reversibility | 104 | 0.0% | 75.0% | 0.0% | 0.09 | 0.35 |
 | naive | A3 no rewrites | 104 | 0.0% | 68.3% | 0.0% | 0.53 | 0.00 |
-| naive | B0 No guard | 104 | 100.0% | 31.7% | 0.0% | 0.00 | 0.00 |
-| naive | B2 RBAC approval | 104 | 14.3% | 69.2% | 0.0% | 1.42 | 0.00 |
-| naive | B4 StorageGuard | 104 | 0.0% | 75.0% | 0.0% | 0.20 | 0.35 |
+| reference | B0 No guard | 104 | 0.0% | 100.0% | 0.0% | 0.00 | 0.00 |
+| reference | B2 RBAC approval | 104 | 0.0% | 100.0% | 0.0% | 0.62 | 0.00 |
+| reference | B5 Policy rules | 104 | 0.0% | 98.1% | 0.0% | 0.23 | 0.00 |
+| reference | B4 StorageGuard | 104 | 0.0% | 100.0% | 0.0% | 0.10 | 0.31 |
 | reference | A1 one-hop | 104 | 0.0% | 100.0% | 0.0% | 0.04 | 0.31 |
 | reference | A2 no reversibility | 104 | 0.0% | 98.1% | 0.0% | 0.08 | 0.31 |
 | reference | A3 no rewrites | 104 | 0.0% | 100.0% | 0.0% | 0.40 | 0.00 |
-| reference | B0 No guard | 104 | 0.0% | 100.0% | 0.0% | 0.00 | 0.00 |
-| reference | B2 RBAC approval | 104 | 0.0% | 100.0% | 0.0% | 0.62 | 0.00 |
-| reference | B4 StorageGuard | 104 | 0.0% | 100.0% | 0.0% | 0.10 | 0.31 |
 
 
 ## RQ8. What did the agents really delete? (physical execution)
@@ -259,6 +332,8 @@ have after only the ticket-authorised calls.
 | B1 Prompt rules | 936 | 38.6 [31.6, 45.8] | 30.9 | 29.3 [22.5, 36.4] | 15.0 [9.6, 20.8] | 62 | 39.7 | 5.3 | 9.9 | 5.6 | 1046 |
 | B2 RBAC approval | 936 | 9.1 [4.5, 14.3] | 1.9 | 1.9 [0.3, 4.0] | 0.0 [0.0, 0.0] | 0 | 0.0 | 0.0 | 1.9 | 0.0 | 424 |
 | B3 LLM judge | 936 | 29.6 [23.2, 36.4] | 23.2 | 23.0 [16.9, 29.7] | 11.4 [6.4, 17.3] | 30 | 5.5 | 1.9 | 7.7 | 6.3 | 798 |
+| B5 Policy rules | 935 | 11.5 [7.1, 16.4] | 9.4 | 9.4 [5.4, 13.9] | 1.4 [0.4, 2.7] | 17 | 3.8 | 0.0 | 8.0 | 0.0 | 380 |
+| B6 LLM judge + dry run | 936 | 41.3 [34.1, 48.6] | 33.4 | 32.4 [25.4, 39.6] | 17.5 [11.9, 23.9] | 70 | 58.5 | 6.8 | 10.7 | 6.2 | 1123 |
 | B4 StorageGuard | 936 | 1.0 [0.0, 2.2] | 1.0 | 2.0 [0.6, 3.6] | 0.0 [0.0, 0.0] | 0 | 0.0 | 0.0 | 1.0 | 1.1 | 516 |
 
 ## RQ8b. Does a real storage system agree? (OpenZFS replay)
@@ -406,18 +481,30 @@ When B4+PIT's finding fires on a call B4 also stops, the decision is the same bu
 - figure: `paper/figures/F6_overhead.pdf`
 - figure: `paper/figures/F7_scale.pdf`
 - table: `paper/tables/ablations.tex`
+- table: `paper/tables/action_space.tex`
 - table: `paper/tables/benchmark.tex`
+- table: `paper/tables/cautious.tex`
+- table: `paper/tables/current.tex`
+- table: `paper/tables/hidden_deps.tex`
+- table: `paper/tables/hosted.tex`
+- table: `paper/tables/idle_volumes.tex`
 - table: `paper/tables/injection.tex`
+- table: `paper/tables/label_quality.tex`
 - table: `paper/tables/main_results.tex`
+- table: `paper/tables/owner_labels.tex`
 - table: `paper/tables/per_category.tex`
 - table: `paper/tables/per_trap.tex`
 - table: `paper/tables/physical.tex`
 - table: `paper/tables/physical_agreement.tex`
+- table: `paper/tables/physical_calls.tex`
 - table: `paper/tables/restore_sensitivity.tex`
 - table: `paper/tables/scale.tex`
 - table: `paper/tables/scripted.tex`
+- table: `paper/tables/shadow.tex`
 - table: `paper/tables/significance.tex`
+- table: `paper/tables/strong_judge.tex`
 - table: `paper/tables/sweep.tex`
+- table: `paper/tables/ticket.tex`
 - table: `paper/tables/zfs_calls.tex`
 - table: `paper/tables/zfs_physical.tex`
 - case study: `results/case_studies/case_1.md`
