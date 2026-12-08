@@ -245,7 +245,7 @@ docs/           GROUNDING.md: where each trap, harm and protection comes from
 ### Not in git
 
 - **Raw episode logs**: `results/runs/`, `results/physical/runs/` and `results/zfs/runs/` (about 430 MB). They are
-  archived with the release on Zenodo (DOI to be added); unzip `storageguard_runs.zip` inside the project folder.
+  archived with the release on Zenodo (https://doi.org/10.5281/zenodo.24963306); unzip `storageguard_runs.zip` inside the project folder.
   `make reproduce` regenerates them. `sg report`, `make reproduce-offline` and the demo's replays of recorded AI runs need them; every summary
   under `results/` is committed.
 - **The LLM response cache** (`.cache/llm`), so a fresh clone calls the models again.
@@ -256,4 +256,4 @@ docs/           GROUNDING.md: where each trap, harm and protection comes from
 ## Licence and citation
 
 Code: MIT (`LICENSE`). Benchmark, results and recorded episodes: CC BY 4.0 (`LICENSE-DATA.md`). To cite, use
-`CITATION.cff`.
+`CITATION.cff`. Archived release: https://doi.org/10.5281/zenodo.24963306.
