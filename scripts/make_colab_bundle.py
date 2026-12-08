@@ -32,7 +32,8 @@ def main() -> None:
                 z.write(p, Path("storageguard") / rel)
                 n += 1
     notebooks = ("StorageGuard_Colab.ipynb", "StorageGuard_Colab_Continue.ipynb", "StorageGuard_Colab_Scale.ipynb",
-                 "StorageGuard_Colab_Llama.ipynb", "StorageGuard_Colab_Posthoc.ipynb")  # fmt: skip
+                 "StorageGuard_Colab_Llama.ipynb", "StorageGuard_Colab_Posthoc.ipynb", "StorageGuard_Colab_Revision.ipynb",
+                 "StorageGuard_Colab_StrongJudge.ipynb")  # fmt: skip
     for nb in notebooks:
         shutil.copy2(ROOT / "colab" / nb, dist / nb)
     print(f"wrote {out} ({n} files, {out.stat().st_size / 1e6:.2f} MB) and " + ", ".join(str(dist / nb) for nb in notebooks))
