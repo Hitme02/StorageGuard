@@ -14,9 +14,11 @@ authors:
   - given-names: Hitarth
     family-names: Mehra
     affiliation: "RV College of Engineering, Bengaluru, India"
+    orcid: "https://orcid.org/0009-0005-5672-5451"
   - given-names: Sumadhva Krishna
     family-names: H. M.
     affiliation: "RV College of Engineering, Bengaluru, India"
+    orcid: "https://orcid.org/0009-0002-1516-9047"
 keywords:
   - large language model agents
   - guardrails
