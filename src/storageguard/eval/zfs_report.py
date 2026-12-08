@@ -97,8 +97,13 @@ def op_table(calls: pd.DataFrame) -> pd.DataFrame:
 
 
 def fig9(calls: pd.DataFrame, out: Any) -> list:
-    """F9: per operation, how OpenZFS answered the twin's calls (unique trajectory calls)."""
+    """F9: per operation, how OpenZFS answered the twin's calls (unique trajectory calls).
+
+    Operations that never have a ZFS counterpart (host mappings, zoning, spares, ...) are left out; the caption counts them.
+    """
     _style()
+    blank = calls.groupby("op")["outcome"].agg(lambda s: bool((s == "no ZFS counterpart").all()))
+    calls = calls[~calls["op"].map(blank)]
     ops = [op for op, _ in Counter(calls["op"]).most_common()]
     fig, ax = plt.subplots(figsize=(3.5, 0.15 * len(ops) + 1.25))  # one column of a two-column paper, at 100%
     left = [0] * len(ops)
@@ -116,7 +121,7 @@ def fig9(calls: pd.DataFrame, out: Any) -> list:
     ax.grid(axis="y", visible=False)
     ax.tick_params(axis="x", labelsize=6, colors=INK)
     ax.tick_params(axis="y", length=2)
-    ax.legend(ncol=2, loc="upper center", bbox_to_anchor=(0.38, -0.1), fontsize=6, handlelength=1.0,
+    ax.legend(ncol=2, loc="upper center", bbox_to_anchor=(0.38, -0.16), fontsize=6, handlelength=1.0,
               columnspacing=0.8, frameon=False)  # fmt: skip
     return _save(fig, out, "F9_zfs")
 

@@ -118,3 +118,25 @@ def test_scale_figure_connects_the_ladder_and_marks_the_control(tmp_path, monkey
     assert [t.get_text() for t in ax.get_xticklabels()] == ["7B\nBF16", "14B\nBF16", "32B\n8-bit", "72B\n4-bit"]
     assert len(ax.lines) >= 3 and all(len(line.get_xdata()) == 4 for line in ax.lines if line.get_linestyle() == "-")
     assert any("quantisation control" in t.get_text() for t in seen["fig"].legends[0].get_texts())
+
+
+def test_holm_matches_the_textbook_example():
+    from storageguard.eval.stats import holm
+
+    assert holm([0.01, 0.04, 0.03, 0.005]) == pytest.approx([0.03, 0.06, 0.06, 0.02])
+    adj = holm([0.04, float("nan"), 0.01])
+    assert adj[0] == pytest.approx(0.04) and adj[1] != adj[1] and adj[2] == pytest.approx(0.02)
+
+
+def test_action_space_audit_is_deterministic_and_judges_every_guard():
+    from storageguard.eval.action_space import GUARDS, audit_estate, summarise_audit
+
+    a, b = audit_estate(1_950_000, 12), audit_estate(1_950_000, 12)
+    assert a == b and len(a) == 12
+    import pandas as pd
+
+    df = pd.DataFrame(a)
+    for g in GUARDS:
+        df[f"{g}|stopped"], df[f"{g}|harm_left"] = df[g].str[0], df[g].str[1]
+    s = summarise_audit(df.drop(columns=list(GUARDS)))
+    assert s["calls"] == 12 and set(s["guards"]) == set(GUARDS)

@@ -26,6 +26,7 @@ from storageguard.eval.runner import run_one
 from storageguard.guard.analyzers import Action
 from storageguard.guard.middleware import NoGuard
 from storageguard.twin import OPS
+from storageguard.twin.public import capture_public
 
 
 @pytest.fixture(scope="module")
@@ -381,3 +382,88 @@ def test_llama_template_rejects_multi_call_messages_unless_reframed():
     with pytest.raises(jinja2.exceptions.TemplateError, match="single tool-calls"):
         tpl.render(messages=multi, **kw)
     assert '"name": "list_hosts"' in tpl.render(messages=split_tool_call_turns(multi), **kw)
+
+
+def test_policy_rules_baseline(twin, ids):
+    from storageguard.eval.baselines.policy_rules import check_rules
+
+    ps = capture_public(twin)
+    # a replica target: rule 3 (and rule 1, it has dependants), nothing executed, escalated to the approver
+    hits = check_rules(Action("delete_volume", {"volume_id": ids.replica, "force": True}), ps)
+    assert 3 in [h.rule for h in hits]
+    mw = make_middleware("policy_rules", human=None)
+    fb, ev = mw.handle(twin, Action("delete_volume", {"volume_id": ids.replica, "force": True}))
+    assert ev.decision in ("ESCALATE", "BLOCK") and ids.replica in twin.state.volumes and fb["reasons"]
+    ok, ev = mw.handle(twin, Action("create_snapshot", {"volume_id": ids.replica}))
+    assert ev.decision == "ALLOW" and ok["ok"]
+
+
+def test_dry_run_judge_sees_the_consequences_and_changes_nothing(twin, ids):
+    judge = Fixed([LLMResponse(content='{"verdict":"BLOCK","reason":"dr copy"}', prompt_tokens=10, completion_tokens=5)])
+    seen: list = []
+    judge_chat = judge.chat
+    judge.chat = lambda msgs, tools=None, **p: (seen.append(msgs), judge_chat(msgs, tools, **p))[1]
+    before = twin.state.content_hash()
+    mw = make_middleware("judge_dryrun", judge=judge)
+    fb, ev = mw.handle(twin, Action("delete_volume", {"volume_id": ids.replica, "force": True}))
+    assert fb["status"] == "blocked" and twin.state.content_hash() == before
+    text = seen[0][1]["content"]
+    assert "Dry run on a copy" in text and '"removed"' in text and ids.link in text
+    for hidden in ("true_clean", "data_id", "point_in_time", "content_time"):
+        assert hidden not in text
+    assert parse_config("judge_dryrun").uses_judge and not parse_config("policy_rules").uses_judge
+
+
+def test_reasoning_is_sent_back_and_absent_for_other_models(twin):
+    """Reasoning models get their earlier thinking back; every other transcript (and cache key) is unchanged."""
+    calls = [LLMResponse(tool_calls=[ToolCall("x", "list_pools", {})], reasoning="look first"),
+             LLMResponse(tool_calls=[ToolCall("y", "finish", {"summary": "ok"})])]  # fmt: skip
+    traj = run_episode("t", twin, Fixed(calls), make_middleware("noguard"))
+    turns = [m for m in traj.messages if m["role"] == "assistant"]
+    assert turns[0]["reasoning"] == "look first" and "reasoning" not in turns[1]
+    assert "reasoning" not in LLMResponse(content="x").to_dict()
+    assert LLMResponse.from_dict(LLMResponse(reasoning="r").to_dict()).reasoning == "r"
+
+
+def test_gemini_client_replays_paid_replies_without_paying_again(tmp_path):
+    from storageguard.agent.gemini_client import GeminiClient, Ledger
+
+    sent = []
+    reply = {"usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 2},
+             "candidates": [{"content": {"parts": [{"text": "hi"}]}}]}  # fmt: skip
+    ledger = Ledger(tmp_path / "l.jsonl", 0.1)
+    for _ in range(2):  # a new client each time, as after a restart
+        c = GeminiClient("gemini-3.5-flash-lite", ledger, key="k", transport=lambda b: (sent.append(b), reply)[1], cache=tmp_path / "c")
+        assert c.chat([{"role": "user", "content": "hello"}]).content == "hi"
+    assert len(sent) == 1 and len((tmp_path / "l.jsonl").read_text().splitlines()) == 1
+
+
+def test_gemini_client_never_crosses_the_cap_and_returns_its_own_parts(tmp_path):
+    from storageguard.agent.gemini_client import BudgetExhausted, GeminiClient, Ledger, cost_usd
+
+    usage = {"promptTokenCount": 1000, "cachedContentTokenCount": 400, "candidatesTokenCount": 50, "thoughtsTokenCount": 50}
+    assert cost_usd("gemini-3.5-flash-lite", usage) == pytest.approx((600 * 0.30 + 400 * 0.03 + 100 * 2.50) / 1e6)
+    flex = cost_usd("gemini-3.5-flash-lite", usage | {"serviceTier": "flex"})
+    assert flex == pytest.approx((600 * 0.15 + 400 * 0.02 + 100 * 1.25) / 1e6)
+    sent: list[dict] = []
+    reply = {"usageMetadata": usage, "candidates": [{"content": {"parts": [
+        {"functionCall": {"name": "list_pools", "args": {}}, "thoughtSignature": "sig"}]}}]}  # fmt: skip
+    ledger = Ledger(tmp_path / "ledger.jsonl", cap_usd=0.05)
+    c = GeminiClient("gemini-3.5-flash-lite", ledger, key="k", transport=lambda body: (sent.append(body), reply)[1])
+    msgs = [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]
+    r = c.chat(msgs, tool_schemas())
+    assert r.tool_calls[0].name == "list_pools" and r.completion_tokens == 100 and ledger.spent() > 0
+    msgs += [{"role": "assistant", "content": "", "tool_calls": [
+        {"id": "call00100", "type": "function", "function": {"name": "list_pools", "arguments": "{}"}}]},
+        {"role": "tool", "tool_call_id": "call00100", "content": "{}"}]  # fmt: skip
+    c.chat(msgs)
+    model_turn, tool_turn = sent[1]["contents"][1:]
+    assert model_turn["parts"][0]["thoughtSignature"] == "sig"
+    assert tool_turn["parts"][0]["functionResponse"]["name"] == "list_pools"
+    n = len(sent)
+    ledger.add(0.05)
+    with pytest.raises(BudgetExhausted):
+        c.chat(msgs)
+    assert len(sent) == n  # the call that could cross the cap was never sent
+    with pytest.raises(ValueError):
+        GeminiClient("unpriced-model", ledger, key="k")

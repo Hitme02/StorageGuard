@@ -1,0 +1,8 @@
+# Revision study S3 (DECISIONS.md section 12): current open-weight models, every configuration, one run.
+# Reported separately from the main study, never pooled with it.
+name: current
+split: test
+models: [qwen3.8-27b, gemma4-31b, gpt-oss-120b, qwen3.8-27b-think]
+configs: [storageguard, noguard, policy_rules, judge_dryrun, llm_judge, rbac, prompt_only]
+runs: 1
+max_steps: 30

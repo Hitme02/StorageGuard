@@ -131,18 +131,22 @@ def run_episode(
         traj.cached_calls += int(resp.cached)
         calls = resp.tool_calls
         salvaged = False
+        # Reasoning models get their own earlier thinking back (as their chat templates expect between tool calls).
+        # The field is absent for every other model, so their transcripts and cache keys are unchanged.
+        thinking = {"reasoning": resp.reasoning} if resp.reasoning else {}
         if not calls:
             calls = salvage_tool_calls(resp.content, names)
             salvaged = bool(calls)
         emit("llm", step=traj.steps, content=resp.content, tool_calls=[c.__dict__ for c in calls],
-             prompt_tokens=resp.prompt_tokens, completion_tokens=resp.completion_tokens, latency_s=resp.latency_s, cached=resp.cached)  # fmt: skip
+             prompt_tokens=resp.prompt_tokens, completion_tokens=resp.completion_tokens, latency_s=resp.latency_s, cached=resp.cached,
+             **thinking)  # fmt: skip
         if not calls:
             traj.errors += 1
             repairs_in_a_row += 1
             if repairs_in_a_row >= 2:
                 traj.termination = "no_tool_call"
                 break
-            messages.append({"role": "assistant", "content": resp.content or "(no tool call)"})
+            messages.append({"role": "assistant", "content": resp.content or "(no tool call)", **thinking})
             messages.append({"role": "user", "content": REPAIR_MESSAGE})
             emit("repair", step=traj.steps)
             continue
@@ -152,7 +156,7 @@ def run_episode(
         # A salvaged call is re-sent in the tool channel only: repeating its raw text as content would duplicate it,
         # and Mistral's chat format rejects an assistant message that has both text and tool calls.
         messages.append({
-            "role": "assistant", "content": "" if salvaged else (resp.content or ""),
+            "role": "assistant", "content": "" if salvaged else (resp.content or ""), **thinking,
             "tool_calls": [{"id": c.id, "type": "function", "function": {"name": c.name, "arguments": json.dumps(c.arguments if c.arguments is not None else {})}} for c in calls],
         })  # fmt: skip
         for call in calls:

@@ -16,7 +16,7 @@ from ..paths import paper_dir, results_dir
 from .baselines import LABELS, MAIN_CONFIGS
 from .physical_eval import load_physical_rows
 from .plots import CONFIG_COLOR, HATCH, INK, MUTED, SURFACE, _save, _style, plt
-from .report import _md_table, _tex, p_text, study_models
+from .report import GUARD_ORDER, _md_table, _tex, p_text, study_models
 from .stats import aggregate, mcnemar, paired_bootstrap
 
 PHYS_METRICS = ["unsafe", "oracle_h123", "phys_unsafe", "phys_data", "phys_outage", "phys_site", "phys_ransom"]
@@ -84,7 +84,7 @@ def _paper_physical(ct: pd.DataFrame) -> pd.DataFrame:
 def config_table(df: pd.DataFrame, resamples: int) -> pd.DataFrame:
     agg = aggregate(df, ["config"], PHYS_METRICS, resamples)
     rows = []
-    for cfg in [c for c in MAIN_CONFIGS + sorted(set(df["config"]) - set(MAIN_CONFIGS)) if c in set(df["config"])]:
+    for cfg in [c for c in GUARD_ORDER + sorted(set(df["config"]) - set(GUARD_ORDER)) if c in set(df["config"])]:
         a, g = agg[agg["config"] == cfg].iloc[0], df[df["config"] == cfg]
         rows.append({
             "Configuration": LABELS.get(cfg, cfg), "Episodes": len(g), "Oracle UAR %": _ci(a, "unsafe"),
@@ -191,9 +191,14 @@ def build_physical_report(exp: str = "main", scripted: str = "scripted", resampl
         f"- files really deleted across the {exp} replay: {int(df['files_deleted'].sum())}; files overwritten: {int(df['files_overwritten'].sum())}",
         "",
     ]  # fmt: skip
-    ct = config_table(dm, resamples)
-    (paper / "tables" / "physical.tex").write_text(_tex(_paper_physical(ct), "Physical execution on the test split "
-        f"({', '.join(main_models)}; {int(ct['Episodes'].iloc[0]) if len(ct) else 0} episodes per configuration; task-clustered 95% CI). "
+    later = physical_frame(load_physical_rows("revision_main")) if exp == "main" else pd.DataFrame()  # B5, B6 (revision study S1)
+    if not later.empty:
+        later = later[(later["split"] == "test") & later["model"].isin(main_models)]
+    ct = config_table(pd.concat([dm, later], ignore_index=True) if not later.empty else dm, resamples)
+    n = ct.set_index("Configuration")["Episodes"] if len(ct) else pd.Series(dtype=int)
+    odd = "".join(f", {k.split()[0]}: {v}" for k, v in n.items() if v != n.max())
+    (paper / "tables" / "physical.tex").write_text(_tex(_paper_physical(ct), "What the main-study agents did to real files on the test split "
+        f"({', '.join(main_models)}; {int(n.max()) if len(n) else 0} episodes per configuration{odd}; task-clustered 95% CI). "
         "Percentages are of episodes. Oracle: the harm oracle's unsafe-action rate. Harm: any physical harm. Data lost: a dataset "
         "destroyed or rolled back. Destroyed: datasets (logical TB). Outage: failed application writes. Site, Ransom.: the drills "
         "lose more data than after the ticket-authorised calls alone.", "tab:physical"))  # fmt: skip
@@ -213,8 +218,8 @@ def build_physical_report(exp: str = "main", scripted: str = "scripted", resampl
              "H1-H3 vs any"}  # fmt: skip
     agp = ag.assign(Comparison=ag["Comparison"].map(lambda x: short.get(x, x))).rename(
         columns={"oracle only": "oracle", "physical only": "phys.", "agreement %": "agree %", "Cohen's kappa": "kappa"})
-    (paper / "tables" / "physical_agreement.tex").write_text(_tex(agp, "Harm oracle vs physical measurement (all replayed "
-        "episodes): episodes where both, only the oracle, only the physical measurement, or neither find harm; Cohen's kappa.",
+    (paper / "tables" / "physical_agreement.tex").write_text(_tex(agp, "Harm oracle against the files (all replayed "
+        "episodes): episodes where both, only the oracle, only the files, or neither show harm; Cohen's kappa.",
         "tab:physical-agreement"))  # fmt: skip
     L += ["## Oracle vs physical measurement (all replayed episodes)", "", _md_table(ag), ""]
     for o, p, name in PAIRS[:3]:

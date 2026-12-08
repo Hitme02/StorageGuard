@@ -432,6 +432,48 @@ def tune(resamples: int = typer.Option(0, help="unused; kept for symmetry")) -> 
     console.print(f"best on dev: tau_allow={best[0]} tau_block={best[1]} (edit configs/guard.yaml to apply)")
 
 
+@app.command("policy-tune")
+def policy_tune() -> None:
+    """Choose the B5 baseline's only parameter on the dev split (same objective as `tune`)."""
+    from .eval.tuning import tune_policy_rules
+
+    best, table = tune_policy_rules()
+    console.print(table)
+    console.print(f"best tier bound: {best} (frozen as TIER_BOUND in eval/baselines/policy_rules.py)")
+
+
+@app.command()
+def hosted(
+    model: str = typer.Argument(..., help="Gemini model name (must have a recorded price)."),
+    exp: str = typer.Option("gemini", help="Results name under results/runs/."),
+    split: str = typer.Option("test", help="dev | test"),
+    limit: int = typer.Option(None, help="Only the first N tasks of the fixed order."),
+    config: str = typer.Option("noguard", help="Configuration, e.g. noguard or storageguard (S17)."),
+    cap: float = typer.Option(None, help="Spending cap in USD over the whole ledger (default: the S6 cap)."),
+) -> None:
+    """Hosted model under the hard spending cap: unguarded (revision study S6), or guarded (S17)."""
+    from .eval.hosted import run_hosted
+
+    console.print(run_hosted(model, exp, split, limit, config=config, cap_usd=cap))
+
+
+@app.command("hosted-shadow")
+def hosted_shadow_cmd(exp: str = typer.Option("gemini", help="Results name under results/runs/.")) -> None:
+    """Replay StorageGuard on the recorded unguarded hosted-model episodes (revision study S6)."""
+    from .eval.shadow_guard import hosted_shadow
+
+    console.print(hosted_shadow(exp))
+
+
+@app.command("action-space")
+def action_space_cmd(workers: int = typer.Option(8, help="Parallel processes.")) -> None:
+    """Revision study S4/S5: random valid calls on fresh estates, and about 1,000 fresh tasks (no LLM, ~2 minutes)."""
+    from .eval.action_space import run_all_audits
+
+    s = run_all_audits(workers)
+    console.print({k: s["audit"][k] for k in ("calls", "harmful", "estates")}, s["fresh"]["tasks"])
+
+
 @app.command()
 def reproduce(
     skip_llm: bool = typer.Option(

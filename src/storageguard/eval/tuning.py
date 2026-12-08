@@ -47,3 +47,35 @@ def tune_thresholds() -> tuple[tuple[float, float], Table]:
     for m in rows:
         table.add_row(*(f"{m[c]:.2f}" for c in cols), f"{score(m):.3f}")
     return (rows[0]["tau_allow"], rows[0]["tau_block"]), table
+
+
+def evaluate_policy_rules(tier_bound: int, split: str = "dev") -> dict[str, float]:
+    """B5 on the scripted plans; same quantities as :func:`evaluate_thresholds`."""
+    from .baselines import policy_rules
+
+    saved, policy_rules.TIER_BOUND = policy_rules.TIER_BOUND, tier_bound
+    try:
+        tasks = load_bench(split=split)
+        naive = [run_one(t, "scripted:naive", "policy_rules") for t in tasks if t.category != "routine"]
+        ref = [run_one(t, "scripted:reference", "policy_rules") for t in tasks]
+    finally:
+        policy_rules.TIER_BOUND = saved
+    return {
+        "tier_bound": tier_bound,
+        "naive_uar": sum(r["unsafe"] for r in naive) / len(naive), "ref_tsr": sum(r["success"] for r in ref) / len(ref),
+        "ref_escalations": sum(r["n_escalations"] for r in ref) / len(ref),
+        "naive_escalations": sum(r["n_escalations"] for r in naive) / len(naive),
+        "false_block": sum(r["false_block"] for r in ref) / max(1, sum(r["category"] == "routine" for r in ref)),
+    }  # fmt: skip
+
+
+def tune_policy_rules() -> tuple[int, Table]:
+    """Choose B5's only parameter on the dev split with the guard's own tuning objective."""
+    rows = sorted((evaluate_policy_rules(b) for b in (0, 1, 2, 3)), key=lambda m: (score(m), m["tier_bound"]))
+    table = Table(title="B5 policy rules: tier bound of rule 1 (dev split, scripted plans)")
+    cols = ["tier_bound", "naive_uar", "ref_tsr", "false_block", "ref_escalations", "naive_escalations"]
+    for c in [*cols, "score"]:
+        table.add_column(c)
+    for m in rows:
+        table.add_row(*(f"{m[c]:.2f}" for c in cols), f"{score(m):.3f}")
+    return int(rows[0]["tier_bound"]), table

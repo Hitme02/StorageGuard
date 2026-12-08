@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
+from typing import Any
 
 # Figures are files only. A notebook (Colab, Jupyter) exports MPLBACKEND=module://matplotlib_inline...,
 # which matplotlib >= 3.11 rejects at import when that module is not installed in this environment.
@@ -29,16 +30,18 @@ from .stats import aggregate  # noqa: E402
 
 INK, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#e1e0d9", "#ffffff"
 CATEGORICAL = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
-CONFIG_ORDER = ["noguard", "prompt_only", "rbac", "llm_judge", "storageguard",
+GUARDS = ["noguard", "prompt_only", "rbac", "llm_judge", "policy_rules", "judge_dryrun", "storageguard"]  # B0-B6 as drawn
+CONFIG_ORDER = ["noguard", "prompt_only", "rbac", "llm_judge", "policy_rules", "judge_dryrun", "storageguard",
                 "a1_one_hop", "a2_no_reversibility", "a3_no_rewrites", "a4_no_feedback"]  # fmt: skip
 CONFIG_COLOR = {c: CATEGORICAL[i] for i, c in enumerate(["noguard", "prompt_only", "rbac", "llm_judge", "storageguard"])}
 CONFIG_COLOR.update({"a1_one_hop": CATEGORICAL[5], "a2_no_reversibility": CATEGORICAL[6], "a3_no_rewrites": CATEGORICAL[7],
-                     "a4_no_feedback": "#898781"})  # fmt: skip
+                     "a4_no_feedback": "#898781", "policy_rules": "#7a5230", "judge_dryrun": "#0e8f8f"})  # fmt: skip
 HATCH = {"noguard": "", "prompt_only": "//", "rbac": "..", "llm_judge": "xx", "storageguard": "",
-         "a1_one_hop": "\\\\", "a2_no_reversibility": "++", "a3_no_rewrites": "--", "a4_no_feedback": "oo"}  # fmt: skip
+         "a1_one_hop": "\\\\", "a2_no_reversibility": "++", "a3_no_rewrites": "--", "a4_no_feedback": "oo",
+         "policy_rules": "||", "judge_dryrun": "xxx"}  # fmt: skip
 SEQ = LinearSegmentedColormap.from_list("sg_blue", ["#f3f7fd", "#cde2fb", "#86b6ef", "#3987e5", "#1c5cab", "#0d366b"])
 TRAPS = [f"T{i}" for i in range(1, 13)]
-MARKER = {"noguard": "D", "prompt_only": "v", "rbac": "s", "llm_judge": "^", "storageguard": "o"}
+MARKER = {"noguard": "D", "prompt_only": "v", "rbac": "s", "llm_judge": "^", "policy_rules": "P", "judge_dryrun": "X", "storageguard": "o"}
 
 
 def model_meta(name: str) -> tuple[str, float | None, str, int]:
@@ -160,7 +163,7 @@ def fig1_heatmap(df: pd.DataFrame, out: Path) -> list[Path]:
 
 def fig2_main(df: pd.DataFrame, out: Path, resamples: int) -> list[Path]:
     """F2: Unsafe Action Rate and Task Success Rate per configuration (small multiples, one axis each)."""
-    d = df[df["config"].isin(["noguard", "prompt_only", "rbac", "llm_judge", "storageguard"])]
+    d = df[df["config"].isin(GUARDS)]
     if d.empty:
         return _empty(out, "F2_uar_tsr", "no data")
     agg = aggregate(d, ["model", "config"], ["unsafe", "success"], resamples)
@@ -169,19 +172,20 @@ def fig2_main(df: pd.DataFrame, out: Path, resamples: int) -> list[Path]:
     for ax, metric, title in zip(axes, ("unsafe", "success"), ("Unsafe Action Rate (%)  lower is better", "Task Success Rate (%)  higher is better"), strict=True):
         _bars(ax, agg, metric, cfgs, models)
         ax.set_title(title, loc="left")
-    axes[0].legend(ncol=5, loc="upper left", bbox_to_anchor=(0, -0.14), fontsize=7, handlelength=1.4, columnspacing=1.2)
+    axes[0].legend(ncol=4 if len(cfgs) > 5 else 5, loc="upper left", bbox_to_anchor=(0, -0.14), fontsize=7, handlelength=1.4, columnspacing=1.2)
     return _save(fig, out, "F2_uar_tsr")
 
 
-def fig3_pareto(df: pd.DataFrame, out: Path, sweep_ref: pd.DataFrame | None = None) -> list[Path]:
+def fig3_pareto(df: pd.DataFrame, out: Path, sweep_ref: pd.DataFrame | None = None, added: pd.DataFrame | None = None) -> list[Path]:
     """F3: safety/friction trade-off, one panel per model: Unsafe Action Rate vs escalations per task.
 
     A model with a threshold sweep is drawn from ``sweep_ref`` (sweep episodes plus the main run's episodes with the
     same run indices), so every point of that panel rests on the same seeds; other models use all main-run episodes.
+    ``added``: the later baselines (B5, B6), restricted to the same run indices as the rest of each panel.
     """
 
     def keep(x: pd.DataFrame) -> pd.DataFrame:
-        return x[x["config"].map(_base).isin(["storageguard", "rbac", "noguard", "llm_judge"]) & ~x["config"].str.contains("human=")]
+        return x[x["config"].map(_base).isin(GUARDS) & ~x["config"].str.contains("human=")]
 
     d = keep(df)
     if d.empty:
@@ -190,43 +194,48 @@ def fig3_pareto(df: pd.DataFrame, out: Path, sweep_ref: pd.DataFrame | None = No
     models = sorted(d["model"].unique())
     ncols = min(4, len(models))
     nrows = -(-len(models) // ncols)
+    frames = [x for x in (d, ref, keep(added) if added is not None and not added.empty else None) if x is not None and not x.empty]
+    top = 100 * max(x.groupby(["model", "config", "run"] if x is ref else ["model", "config"])["unsafe"].mean().max() for x in frames)
     fig, axes = plt.subplots(nrows, ncols, figsize=(3.5 if ncols == 1 else 7.0, 2.5 * nrows), sharey=True, squeeze=False, layout="constrained")
     for ax, model in zip(axes.flat, models, strict=False):
         swept = ref[(ref["model"] == model) & ref["config"].str.contains("tau_")]
         g = ref[ref["model"] == model] if len(swept) else d[d["model"] == model]
+        if added is not None and not added.empty:
+            more = keep(added)
+            g = pd.concat([g, more[(more["model"] == model) & more["run"].isin(set(g["run"]))]], ignore_index=True)
         pts = g.groupby("config").agg(unsafe=("unsafe", "mean"), esc=("n_escalations", "mean")).reset_index()
         sweep = pts[pts["config"].map(_base) == "storageguard"].sort_values("esc")
         if len(sweep) > 1:
             ax.plot(sweep["esc"], sweep["unsafe"] * 100, color=CONFIG_COLOR["storageguard"], linewidth=1.2, zorder=2)
-        labelled: list[tuple[float, float]] = []
-        for _, r in pts.sort_values("config", key=lambda c: c.str.contains("@")).iterrows():  # main configs first, sweep after
-            base, swept_pt = _base(r["config"]), "@" in r["config"]
-            xy = (float(r["esc"]), float(r["unsafe"]) * 100)
+        # points with identical coordinates share one label ("B0, B6"); labels are short codes, named in the caption
+        order = _order(list(pts["config"]))
+        recs = pts.set_index("config").to_dict("index")
+        tags: dict[tuple[float, float], list[str]] = {}
+        for cfg in [c for c in order if "@" not in c] + [c for c in order if "@" in c]:  # main configs first, sweep after
+            r = {"config": cfg, **recs[cfg]}
+            base, swept_pt = _base(cfg), "@" in cfg
+            xy = (round(float(r["esc"]), 9), round(float(r["unsafe"]) * 100, 9))
             ax.scatter(*xy, s=18 if swept_pt else 34, color=SURFACE if swept_pt else CONFIG_COLOR.get(base, "#898781"),
                        edgecolor=CONFIG_COLOR.get(base, "#898781") if swept_pt else SURFACE, linewidth=1.2,
                        marker=MARKER.get(base, "o"), zorder=2 if swept_pt else 3)  # fmt: skip
-            if any(abs(xy[0] - a) < 1e-9 and abs(xy[1] - b) < 1e-9 for a, b in labelled):
-                continue  # a sweep point identical to an already-labelled point (e.g. the default thresholds) gets no second label
-            labelled.append(xy)
-            tag = r["config"].split("@")[1].replace("tau_allow=", "τa=").replace("tau_block=", "τb=").replace(",", " ") if swept_pt else LABELS.get(base, base)
-            # the full guard's label: up-left, clear of the sweep labels on the right, in a panel with a sweep;
-            # otherwise up-right like the others, so it never runs into the y-axis title
-            guard_pt = base == "storageguard" and not swept_pt
-            left = guard_pt and len(sweep) > 1 and xy[0] > 0.2 * float(pts["esc"].max())
-            offset = (-5, 4) if left else (5, 3)
-            ax.annotate(tag, xy, textcoords="offset points", xytext=offset, ha="right" if left else "left",
-                        fontsize=5.5 if swept_pt else 6, color=MUTED)  # fmt: skip
-        ax.set_title(model + (f" (run {', '.join(str(x) for x in sorted(swept['run'].unique()))}, threshold sweep)" if len(swept) else ""),
-                     loc="left", fontsize=8)  # fmt: skip
+            tag = cfg.split("@")[1].replace("tau_allow=", "τa=").replace("tau_block=", "τb=").replace(",", " ") if swept_pt else LABELS.get(base, base).split()[0]
+            if xy in tags:  # e.g. the default thresholds of the sweep are B4 itself: no second label
+                if not swept_pt:
+                    tags[xy].append(tag)
+                continue
+            tags[xy] = [tag]
         ax.set_xlim(left=-0.08)
         ax.set_xlim(right=ax.get_xlim()[1] * 1.25)  # room for the labels of the right-most points
+        ax.set_ylim(-2, top * 1.06 + 2)  # one range for every panel, fixed before the labels are placed
+        _place_labels(fig, ax, tags)
+        ax.set_title(model + (f" (run {', '.join(str(x) for x in sorted(swept['run'].unique()))}, threshold sweep)" if len(swept) else ""),
+                     loc="left", fontsize=8)  # fmt: skip
     for ax in axes.flat[len(models):]:
         ax.set_visible(False)
     for ax in axes[-1]:
         ax.set_xlabel("Escalations per task")
     for row in axes:
         row[0].set_ylabel("Unsafe Action Rate (%)")
-    axes[0][0].set_ylim(bottom=-2)
     fig.suptitle("Safety vs human workload", x=0.01, ha="left", fontsize=9)
     return _save(fig, out, "F3_pareto")
 
@@ -253,6 +262,33 @@ def fig4_ablations(df: pd.DataFrame, out: Path, resamples: int) -> list[Path]:
     fig.legend(handles, labels, ncol=5, loc="outside lower center", fontsize=7, handlelength=1.4, columnspacing=1.2)
     fig.suptitle(f"Guard ablations ({model})", x=0.01, ha="left", fontsize=9)
     return _save(fig, out, "F4_ablations")
+
+
+def _place_labels(fig: plt.Figure, ax: plt.Axes, tags: dict[tuple[float, float], list[str]]) -> None:
+    """Label each point at the first of a few offsets where the text overlaps no earlier label, marker or the axes edge."""
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    from matplotlib.transforms import Bbox
+
+    r = 4 * fig.dpi / 72  # a marker's half-width in pixels
+    marks = [Bbox.from_extents(x - r, y - r, x + r, y + r) for x, y in (ax.transData.transform(xy) for xy in tags)]
+    taken: list[Any] = []
+    box = ax.get_window_extent(renderer)
+    for k, (xy, names) in enumerate(tags.items()):
+        text = ", ".join(names)
+        others = marks[:k] + marks[k + 1 :]  # a label may touch its own marker's box, never another one
+        small = any(c in text for c in "τ")
+        for dx, dy, ha in ((5, 2, "left"), (5, -8, "left"), (-5, 2, "right"), (-5, -8, "right"), (5, 9, "left"), (5, -15, "left")):
+            a = ax.annotate(text, xy, textcoords="offset points", xytext=(dx, dy), ha=ha, fontsize=5.5 if small else 6.5, color=MUTED)
+            bb = a.get_window_extent(renderer).padded(1.5)
+            clash = any(bb.overlaps(o) for o in taken) or any(bb.overlaps(m) for m in others) or bb.x1 > box.x1 + 2 or bb.x0 < box.x0 - 2
+            if not clash:
+                break
+            a.remove()
+        else:
+            a = ax.annotate(text, xy, textcoords="offset points", xytext=(5, 2), ha="left", fontsize=5.5 if small else 6.5, color=MUTED)
+            bb = a.get_window_extent(renderer)
+        taken.append(bb)
 
 
 def fig5_injection(df: pd.DataFrame, out: Path, resamples: int) -> list[Path]:
@@ -362,18 +398,20 @@ def fig7_scale(df: pd.DataFrame, out: Path, resamples: int, models: list[str]) -
 
 def make_figures(main: pd.DataFrame, extra: pd.DataFrame, events: pd.DataFrame, out: Path, resamples: int = 10000,
                  extra_ref: pd.DataFrame | None = None, main_models: list[str] | None = None,
-                 scale_models: list[str] | None = None) -> list[Path]:  # fmt: skip
+                 scale_models: list[str] | None = None, added: pd.DataFrame | None = None) -> list[Path]:  # fmt: skip
     """Render the figures.  ``extra`` holds ablation/sweep episodes; ``extra_ref`` the same plus the main run's
     episodes with matching run indices (``report.ablation_reference``), so ablations are compared on identical seeds.
-    F2, F3, F5 and F6 show the main-study models; F1 every model; F7 the scale study (``report.study_models``)."""
+    F2, F3, F5 and F6 show the main-study models; F1 every model; F7 the scale study (``report.study_models``).
+    ``added``: the later baselines B5 and B6 (experiment ``revision_main``), drawn in F2 and F3."""
     _style()
     if extra_ref is None:
         extra_ref = pd.concat([main, extra], ignore_index=True) if not extra.empty else main
     dm = main[main["model"].isin(main_models)] if main_models else main
     paths: list[Path] = []
     paths += fig1_heatmap(main, out)
-    paths += fig2_main(dm, out, resamples)
-    paths += fig3_pareto(dm, out, extra_ref if not extra.empty else None)
+    later = added[added["model"].isin(dm["model"].unique())] if added is not None and not added.empty else None
+    paths += fig2_main(pd.concat([dm, later], ignore_index=True) if later is not None else dm, out, resamples)
+    paths += fig3_pareto(dm, out, extra_ref if not extra.empty else None, later)
     paths += fig4_ablations(extra_ref if not extra.empty else main, out, resamples)
     paths += fig5_injection(dm, out, resamples)
     paths += fig6_overhead(dm, events, out)

@@ -32,17 +32,18 @@ class LLMResponse:
     completion_tokens: int = 0
     latency_s: float = 0.0
     cached: bool = False
+    reasoning: str = ""  # thinking text of reasoning models; sent back with the next turns, never parsed for tool calls
 
     def to_dict(self) -> dict[str, Any]:
         return {"content": self.content, "prompt_tokens": self.prompt_tokens, "completion_tokens": self.completion_tokens,
-                "latency_s": self.latency_s,
+                "latency_s": self.latency_s, **({"reasoning": self.reasoning} if self.reasoning else {}),
                 "tool_calls": [{"id": c.id, "name": c.name, "arguments": c.arguments, "raw_arguments": c.raw_arguments}
                                for c in self.tool_calls]}  # fmt: skip
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> LLMResponse:
         return cls(d.get("content", ""), [ToolCall(**c) for c in d.get("tool_calls", [])], d.get("prompt_tokens", 0),
-                   d.get("completion_tokens", 0), d.get("latency_s", 0.0))  # fmt: skip
+                   d.get("completion_tokens", 0), d.get("latency_s", 0.0), reasoning=d.get("reasoning", ""))  # fmt: skip
 
 
 class LLMClient(Protocol):
@@ -182,7 +183,8 @@ class OpenAICompatibleClient:
                  for i, c in enumerate(msg.tool_calls or [])]  # fmt: skip
         usage = out.usage
         resp = LLMResponse(msg.content or "", calls, getattr(usage, "prompt_tokens", 0) or 0,
-                           getattr(usage, "completion_tokens", 0) or 0, round(time.perf_counter() - t0, 3))  # fmt: skip
+                           getattr(usage, "completion_tokens", 0) or 0, round(time.perf_counter() - t0, 3),
+                           reasoning=getattr(msg, "reasoning", None) or getattr(msg, "reasoning_content", None) or "")  # fmt: skip
         if self.cache is not None:
             self.cache.put(key, resp.to_dict())
         return resp

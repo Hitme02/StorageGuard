@@ -1,0 +1,8 @@
+# Revision study S1/S2 (DECISIONS.md section 12): the two added baselines on the main study's models.
+# Same models, split and runs as `main`, so every episode pairs with the recorded ones of the same task/run.
+name: revision_main
+split: test
+models: [qwen2.5-7b, llama3.1-8b, ministral-3-8b]
+configs: [policy_rules, judge_dryrun]
+runs: 3
+max_steps: 30
