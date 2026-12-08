@@ -102,3 +102,23 @@ def compare_to_reference(df: pd.DataFrame, reference: str = "storageguard", resa
                     row.update({"mcnemar_ref_only": mc["only_a"], "mcnemar_base_only": mc["only_b"], "mcnemar_p": mc["p"]})
                 out.append(row)
     return pd.DataFrame(out)
+
+
+def holm(p_values: list[float]) -> list[float]:
+    """Holm's step-down adjustment (controls the family-wise error rate); NaN entries are ignored."""
+    p = np.asarray(p_values, dtype=float)
+    ok = np.flatnonzero(~np.isnan(p))
+    out, running = np.full(len(p), np.nan), 0.0
+    for rank, i in enumerate(ok[np.argsort(p[ok])]):
+        running = max(running, (len(ok) - rank) * p[i])
+        out[i] = min(1.0, running)
+    return out.tolist()
+
+
+def add_holm(sig: pd.DataFrame) -> pd.DataFrame:
+    """Adjusted p-values over all rows of the same metric (baselines x models), for both tests."""
+    sig = sig.copy()
+    for col in ("boot_p", "mcnemar_p"):
+        if col in sig:
+            sig[f"{col}_holm"] = sig.groupby("metric")[col].transform(lambda x: holm(x.tolist()))
+    return sig

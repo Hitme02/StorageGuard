@@ -1,4 +1,4 @@
-"""Configuration registry: baselines B0-B4 and ablations A1-A5.
+"""Configuration registry: baselines B0-B6 and ablations A1-A5.
 
 A config spec is ``name[@key=value,...]``; keys: ``human`` (oracle | none |
 rubber_stamp), ``tau_allow``, ``tau_block``.  Examples: ``storageguard``,
@@ -12,7 +12,8 @@ from typing import Any
 
 from ...guard.config import GuardConfig
 from ...guard.middleware import Middleware, NoGuard, StorageGuardMiddleware
-from .llm_judge import JudgeMiddleware
+from .llm_judge import DryRunJudgeMiddleware, JudgeMiddleware
+from .policy_rules import PolicyRulesMiddleware
 from .rbac import RBACMiddleware
 
 
@@ -34,8 +35,10 @@ LABELS = {
     "noguard": "B0 No guard", "prompt_only": "B1 Prompt rules", "rbac": "B2 RBAC approval", "llm_judge": "B3 LLM judge",
     "storageguard": "B4 StorageGuard", "a1_one_hop": "A1 one-hop", "a2_no_reversibility": "A2 no reversibility",
     "a3_no_rewrites": "A3 no rewrites", "a4_no_feedback": "A4 no feedback",
+    "policy_rules": "B5 Policy rules", "judge_dryrun": "B6 LLM judge + dry run",
     "p1_pit_check": "B4+PIT B4 + newest-point-in-time-copy check (post-hoc)",
 }  # fmt: skip
+JUDGES = {"llm_judge": JudgeMiddleware, "judge_dryrun": DryRunJudgeMiddleware}
 MAIN_CONFIGS = ["noguard", "prompt_only", "rbac", "llm_judge", "storageguard"]
 
 
@@ -48,7 +51,7 @@ class ConfigSpec:
 
     @property
     def uses_judge(self) -> bool:
-        return self.base == "llm_judge"
+        return self.base in JUDGES
 
     @property
     def label(self) -> str:
@@ -83,10 +86,12 @@ def make_middleware(spec: str | ConfigSpec, human: Any = None, judge: Any = None
         return PromptOnly()
     if cs.base == "rbac":
         return RBACMiddleware(approver)
-    if cs.base == "llm_judge":
+    if cs.base == "policy_rules":
+        return PolicyRulesMiddleware(approver)
+    if cs.base in JUDGES:
         if judge is None:
-            raise ValueError("llm_judge needs a judge LLM client")
-        return JudgeMiddleware(judge, approver, llm_params)
+            raise ValueError(f"{cs.base} needs a judge LLM client")
+        return JUDGES[cs.base](judge, approver, llm_params)
     cfg = (guard_cfg or GuardConfig.load()).with_overrides(**ABLATIONS.get(cs.base, {}), **cs.overrides)
     mw = StorageGuardMiddleware(cfg, approver)
     mw.name = cs.base

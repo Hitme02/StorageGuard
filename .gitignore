@@ -36,6 +36,7 @@ results/physical/runs/
 results/zfs/runs/
 results/pilot_mac/
 results/server_logs/
+results/gemini/cache/
 
 # --- Paper sources stay local. Kept: the generated figures (results/*/REPORT.md embeds them) and the bibliography
 #     (docs/GROUNDING.md cites its sources by BibTeX key). ---------------------------------------------------------

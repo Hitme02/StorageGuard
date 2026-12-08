@@ -336,9 +336,79 @@ DRIVE_DIR = "/content/drive/MyDrive/storageguard"   # where storageguard_colab.z
 download_results()"""),
 ]
 
+REVISION_CELLS = [
+("md", """# StorageGuard: revision study for the journal paper
+
+Runs, in this order (DECISIONS.md, section 12):
+
+1. two added baselines (policy rules, LLM judge with dry run) on the three main-study models,
+2. current open-weight models under all seven configurations: Qwen3.8 27B, Gemma 4 31B, gpt-oss-120b, and Qwen3.8 again with thinking.
+
+**Before you start**
+
+1. Upload the new `storageguard_colab.zip` to `MyDrive/storageguard/` (**Replace existing file**).
+2. **Runtime -> Change runtime type -> A100 GPU** (tick *High-RAM* if it is offered). The `HF_TOKEN` secret from last time must be on (Llama needs it).
+3. **Runtime -> Run all**, and keep the tab open.
+
+If the session disconnects or you stop it, run all cells again later: results are saved to Drive every 5 minutes and nothing finished runs twice. The order is by value, so a run that ends early is still useful. At the end it saves a small zip, `storageguard_results_*.zip`, to your Drive and downloads it."""),
+("code", GPU_CHECK),
+("code", """BACKEND   = "vllm"
+DRIVE_DIR = "/content/drive/MyDrive/storageguard"   # where storageguard_colab.zip is
+""" + "\n" + PREAMBLE),
+("code", """run("setup", "--backend", BACKEND)"""),
+("code", """try:
+    run("revision", "--backend", BACKEND)
+except RuntimeError as exc:   # one failed model must not stop the download of the others
+    print(exc)"""),
+("code", """run("pack", "--only", "revision")
+from google.colab import files
+latest = max(pathlib.Path(DRIVE_DIR).glob("storageguard_results_*.zip"), key=os.path.getmtime)
+print("saved to Drive:", latest)
+files.download(str(latest))"""),
+("md", """## Optional: stop the GPU when it is done
+
+Colab bills for a connected runtime. When the zip has downloaded, use **Runtime -> Disconnect and delete runtime**."""),
+]
+
+STRONG_JUDGE_CELLS = [
+("md", """# StorageGuard: the LLM judge with a strong judge model
+
+One run (DECISIONS.md, section 12, S16): the two LLM-judge baselines on the three main-study agents, judged by Qwen3.8 27B
+instead of the agent's own model. Both models are served at once on one 80 GB GPU.
+
+**Before you start**
+
+1. Upload the new `storageguard_colab.zip` to `MyDrive/storageguard/` (**Replace existing file**).
+2. **Runtime -> Change runtime type**: a GPU with at least 80 GB: **G4** (96 GB), **H100**, or the 80 GB **A100** (*High-RAM* does not change the GPU memory). The `HF_TOKEN` secret must be on (Llama needs it).
+3. **Runtime -> Run all**, and keep the tab open.
+
+Each agent first runs a short smoke test; a failing agent is skipped and reported. If the session disconnects, run all cells again later: results are saved to Drive every 5 minutes and nothing finished runs twice. At the end a small zip, `storageguard_results_*.zip`, is saved to your Drive and downloaded."""),
+("code", GPU_CHECK + """
+gpu_gb = int(gpu.split(",")[1].split()[0]) / 1024  # memory.total is in MiB
+assert gpu_gb >= 78, f"This run needs an 80 GB+ GPU (two models at once); this one has {gpu_gb:.0f} GB. Try G4 or H100."
+"""),
+("code", """BACKEND   = "vllm"
+DRIVE_DIR = "/content/drive/MyDrive/storageguard"   # where storageguard_colab.zip is
+""" + "\n" + PREAMBLE),
+("code", """run("setup", "--backend", BACKEND)"""),
+("code", """try:
+    run("strongjudge")
+except RuntimeError as exc:   # one failed agent must not stop the download of the others
+    print(exc)"""),
+("code", """run("pack", "--only", "strongjudge")
+from google.colab import files
+latest = max(pathlib.Path(DRIVE_DIR).glob("storageguard_results_*.zip"), key=os.path.getmtime)
+print("saved to Drive:", latest)
+files.download(str(latest))"""),
+("md", """## Stop the GPU when it is done
+
+Colab bills for a connected runtime. When the zip has downloaded, use **Runtime -> Disconnect and delete runtime**."""),
+]
+
 NOTEBOOKS = {"StorageGuard_Colab.ipynb": CELLS, "StorageGuard_Colab_Continue.ipynb": CONTINUE_CELLS,
              "StorageGuard_Colab_Scale.ipynb": SCALE_CELLS, "StorageGuard_Colab_Llama.ipynb": LLAMA_CELLS,
-             "StorageGuard_Colab_Posthoc.ipynb": POSTHOC_CELLS}
+             "StorageGuard_Colab_Posthoc.ipynb": POSTHOC_CELLS, "StorageGuard_Colab_Revision.ipynb": REVISION_CELLS,
+             "StorageGuard_Colab_StrongJudge.ipynb": STRONG_JUDGE_CELLS}
 
 
 def build(cell_specs: list | None = None) -> dict:

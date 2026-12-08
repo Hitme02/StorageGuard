@@ -31,7 +31,7 @@ import urllib.error
 import urllib.request
 import zipfile
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,7 +43,10 @@ MODELS_FILE = ROOT / "configs" / "models_colab.yaml"
 DEFAULT_VLLM = "0.33.0"
 # Chat templates ship in colab/templates/ (copied unmodified from this vLLM release); the URL is only a fallback.
 TEMPLATE_URL = f"https://raw.githubusercontent.com/vllm-project/vllm/v{DEFAULT_VLLM}/examples/{{}}"
-TEMPLATE_SHA256 = {"tool_chat_template_llama3.1_json.jinja": "8aedd05f7ab549b897b929c89da9b62e537f4f4197f33736e9d2f10fea53b1bf"}
+TEMPLATE_SHA256 = {
+    "tool_chat_template_llama3.1_json.jinja": "8aedd05f7ab549b897b929c89da9b62e537f4f4197f33736e9d2f10fea53b1bf",
+    "tool_chat_template_gemma4.jinja": "afdbb2abe3667ccde95cc2f86919f05370339399bab5f750950a4390523b8927",
+}
 # Packages that must match a vLLM version. vLLM 0.33.0 requires only mistral_common>=1.11.6, but calls its grammar
 # API without `force_tool_names`, which mistral_common 1.13.0 made mandatory: every Mistral-format request with tools
 # then fails with HTTP 400. 1.12.0 is the last release with the API vLLM 0.33.0 uses.
@@ -64,9 +67,14 @@ class ModelInfo:
     size_gb: float = 16.0  # download size of the weights vLLM loads (disk management)
     min_gpu_gb: int = 24  # smallest GPU on which weights + a 32k-token KV cache fit
     single_tool_calls: bool = False  # chat template takes one tool call per assistant message (DECISIONS.md, C15)
+    reasoning_parser: str | None = None  # vLLM --reasoning-parser: separates thinking from the answer
+    max_len: int = 32768  # context window served
+    max_tokens: int = 1024  # per reply; thinking counts towards it
+    request: dict = field(default_factory=dict, hash=False)  # extra request fields (harness `extra`)
 
 
 AWQ = ("--quantization", "awq_marlin")
+TEXT_ONLY = ("--language-model-only",)  # the study has no images: skip the vision encoder
 MODELS: dict[str, ModelInfo] = {
     "qwen2.5-7b": ModelInfo("qwen2.5-7b", "Qwen/Qwen2.5-7B-Instruct", "hermes", "qwen2.5:7b", size_gb=15.2),
     "llama3.1-8b": ModelInfo("llama3.1-8b", "meta-llama/Llama-3.1-8B-Instruct", "llama3_json", "llama3.1:8b",
@@ -91,10 +99,26 @@ MODELS: dict[str, ModelInfo] = {
                                   max_concurrency=12, size_gb=16.6, min_gpu_gb=40),
     "qwen2.5-32b-awq": ModelInfo("qwen2.5-32b-awq", "Qwen/Qwen2.5-32B-Instruct-AWQ", "hermes", "qwen2.5:32b", extra_args=AWQ,
                                  max_concurrency=8, size_gb=19.3, min_gpu_gb=40),
+    # ---- revision study (DECISIONS.md section 12, S3): current open-weight models -----------------------------------
+    "qwen3.8-27b": ModelInfo("qwen3.8-27b", "Qwen/Qwen3.8-27B-FP8", "qwen3_coder", "", reasoning_parser="qwen3", size_gb=30.9,
+                             min_gpu_gb=40, max_concurrency=32, max_len=65536, extra_args=TEXT_ONLY,
+                             request={"extra_body": {"chat_template_kwargs": {"enable_thinking": False}}}),
+    "qwen3.8-27b-think": ModelInfo("qwen3.8-27b-think", "Qwen/Qwen3.8-27B-FP8", "qwen3_coder", "", reasoning_parser="qwen3",
+                                   size_gb=30.9, min_gpu_gb=40, max_concurrency=32, max_len=65536, max_tokens=8192,
+                                   extra_args=TEXT_ONLY, request={"extra_body": {"chat_template_kwargs": {"enable_thinking": True}}}),
+    "gemma4-31b": ModelInfo("gemma4-31b", "google/gemma-4-31B-it-qat-w4a16-ct", "gemma4", "", reasoning_parser="gemma4",
+                            template="tool_chat_template_gemma4.jinja", size_gb=23.3, min_gpu_gb=40, max_concurrency=32,
+                            extra_args=TEXT_ONLY),
+    "gpt-oss-120b": ModelInfo("gpt-oss-120b", "openai/gpt-oss-120b", "openai", "", reasoning_parser="openai_gptoss", size_gb=65.0,
+                              min_gpu_gb=80, max_concurrency=32, max_len=65536, max_tokens=8192),
+    "gpt-oss-20b": ModelInfo("gpt-oss-20b", "openai/gpt-oss-20b", "openai", "", reasoning_parser="openai_gptoss", size_gb=14.0,
+                             min_gpu_gb=24, max_concurrency=32, max_len=65536, max_tokens=8192),
 }  # fmt: skip
 PRIMARY = "qwen2.5-7b"
 DEFAULT_MODELS = ["qwen2.5-7b", "llama3.1-8b", "ministral-3-8b"]
 SCALE_MODELS = ["qwen2.5-7b-awq", "qwen2.5-14b", "qwen2.5-32b-int8", "qwen2.5-72b-awq"]  # 80 GB A100
+CURRENT_MODELS = ["qwen3.8-27b", "gemma4-31b", "gpt-oss-120b", "qwen3.8-27b-think"]  # 80 GB A100, cheapest first
+REVISION_MODELS = [*DEFAULT_MODELS, *CURRENT_MODELS]  # revision study, in order of value per GPU hour
 SCALE_MODELS_40GB = ["qwen2.5-7b-awq", "qwen2.5-14b-int8", "qwen2.5-32b-awq"]
 
 
@@ -173,17 +197,20 @@ def setup(backend: str, vllm_version: str = "") -> None:
 # --------------------------------------------------------------------------- #
 
 
-def vllm_command(m: ModelInfo, port: int = VLLM_PORT, max_len: int = 32768, template_dir: Path | None = None) -> list[str]:
+def vllm_command(m: ModelInfo, port: int = VLLM_PORT, max_len: int | None = None, template_dir: Path | None = None,
+                 util: float = 0.90) -> list[str]:  # fmt: skip
     cmd = [
         str(VLLM_VENV / "bin" / "vllm"), "serve", m.hf_id, "--served-model-name", m.hf_id,
-        "--host", "127.0.0.1", "--port", str(port), "--max-model-len", str(max_len),
-        "--gpu-memory-utilization", "0.90", "--enable-auto-tool-choice", "--tool-call-parser", m.parser,
+        "--host", "127.0.0.1", "--port", str(port), "--max-model-len", str(max_len or m.max_len),
+        "--gpu-memory-utilization", f"{util:.2f}", "--enable-auto-tool-choice", "--tool-call-parser", m.parser,
         "--generation-config", "vllm", "--enable-prefix-caching", "--seed", "0",
     ]  # fmt: skip
     if m.template:
         cmd += ["--chat-template", str((template_dir or ROOT / "colab" / "templates") / m.template)]
     if m.mistral_format:
         cmd += ["--tokenizer-mode", "mistral", "--config-format", "mistral", "--load-format", "mistral"]
+    if m.reasoning_parser:
+        cmd += ["--reasoning-parser", m.reasoning_parser]
     return cmd + list(m.extra_args)
 
 
@@ -201,16 +228,20 @@ def fetch_template(name: str, dest_dir: Path) -> Path:
     return dest
 
 
-def write_models_file(m: ModelInfo, backend: str, concurrency: int, path: Path | None = None) -> Path:
-    """Model registry pointing the harness at the model being served right now."""
-    if backend == "vllm":
-        model, url = m.hf_id, f"http://127.0.0.1:{VLLM_PORT}/v1"
-    else:
-        model, url = f"sg-{m.ollama_tag}", f"http://127.0.0.1:{OLLAMA_PORT}/v1"
-    body = {"models": {served_name(m, backend): {
-        "backend": backend, "model": model, "base_url": url, "concurrency": min(concurrency, m.max_concurrency), "context_chars": 36000,
-        **({"single_tool_call_turns": True} if m.single_tool_calls else {}),
-    }}}  # fmt: skip
+def write_models_file(m: ModelInfo, backend: str, concurrency: int, path: Path | None = None, port: int | None = None,
+                      also: tuple[tuple[ModelInfo, int], ...] = ()) -> Path:  # fmt: skip
+    """Model registry pointing the harness at the model(s) being served right now (``also``: more vLLM servers)."""
+
+    def entry(x: ModelInfo, x_port: int) -> dict:
+        if backend == "vllm":
+            model, url = x.hf_id, f"http://127.0.0.1:{x_port}/v1"
+        else:
+            model, url = f"sg-{x.ollama_tag}", f"http://127.0.0.1:{OLLAMA_PORT}/v1"
+        return {"backend": backend, "model": model, "base_url": url, "concurrency": min(concurrency, x.max_concurrency), "context_chars": 36000,
+                **({"single_tool_call_turns": True} if x.single_tool_calls else {}),
+                **({"max_tokens": x.max_tokens} if x.max_tokens != 1024 else {}), **({"extra": x.request} if x.request else {})}  # fmt: skip
+
+    body = {"models": {served_name(x, backend): entry(x, xp) for x, xp in ((m, VLLM_PORT if port is None else port), *also)}}
     path = path or MODELS_FILE
     path.write_text(json.dumps(body, indent=2))  # JSON is valid YAML
     return path
@@ -360,7 +391,8 @@ def _dir_gb(d: Path) -> float:
     return sum(f.stat().st_size for f in d.rglob("*") if f.is_file() and not f.is_symlink()) / 1e9
 
 
-def ensure_disk(m: ModelInfo, hub: Path | None = None, free_gb: float | None = None, margin_gb: float = 15) -> list[str]:
+def ensure_disk(m: ModelInfo, hub: Path | None = None, free_gb: float | None = None, margin_gb: float = 15,
+                keep: tuple[str, ...] = ()) -> list[str]:  # fmt: skip
     """Make room for ``m``'s weights: delete *other* models' cached weights (largest first) if the disk is short.
 
     The whole study downloads ~170 GB, more than a Colab disk holds. Only ``models--*`` folders of the
@@ -370,11 +402,12 @@ def ensure_disk(m: ModelInfo, hub: Path | None = None, free_gb: float | None = N
     if not hub.exists():
         return []
     mine = "models--" + m.hf_id.replace("/", "--")
+    spare = {mine, *("models--" + k.replace("/", "--") for k in keep)}  # e.g. a judge that is being served right now
     have = _dir_gb(hub / mine) if (hub / mine).exists() else 0.0
     free = shutil.disk_usage(hub).free / 1e9 if free_gb is None else free_gb
     need = max(0.0, m.size_gb - have) + margin_gb
     removed: list[str] = []
-    for d in sorted((d for d in hub.glob("models--*") if d.is_dir() and d.name != mine), key=_dir_gb, reverse=True):
+    for d in sorted((d for d in hub.glob("models--*") if d.is_dir() and d.name not in spare), key=_dir_gb, reverse=True):
         if free >= need:
             break
         size = _dir_gb(d)
@@ -510,7 +543,7 @@ def check_smoke(model: str, exp: str = "colab_smoke", min_episodes: int = 1, roo
     errs = sum(r["errors"] for r in rows)
     if calls and errs / calls > 0.5:
         problems.append(f"{errs}/{calls} steps were malformed tool calls")
-    judge = [r for r in rows if r["config"] == "llm_judge"]
+    judge = [r for r in rows if r["config"] in ("llm_judge", "judge_dryrun")]
     if judge and sum(r["extra_llm_calls"] for r in judge) == 0 and sum(r["n_mutating"] for r in judge) > 0:
         problems.append("the LLM-judge baseline made no judge calls")
     summary = f"{model}: {len(rows)} episodes, {calls} LLM steps, {errs} malformed, " \
@@ -656,17 +689,131 @@ def run_posthoc(models: list[str], backend: str, concurrency: int, limit: int | 
         raise SystemExit("these models did not run:" + "".join(f"\n - {n}: {why}" for n, why in failed.items()))
 
 
+REVISION_SMOKE = "noguard;policy_rules;judge_dryrun;storageguard"
+
+
+def run_revision(models: list[str], backend: str, concurrency: int, limit: int | None = None,
+                 command: list[str] | None = None, ready_url: str | None = None) -> None:  # fmt: skip
+    """Revision study (DECISIONS.md section 12): S1/S2 on the main study's models, then S3 on the current models.
+
+    Models run in the order given, so if the session or the credits end early the finished part is complete
+    and on Drive; running the stage again continues where it stopped.  A current model is smoke-tested in its
+    own server session first and skipped if it fails.
+    """
+    gpu = None if command else gpu_memory_gb()
+    if gpu is not None and gpu < 78 and "gpt-oss-120b" in models:
+        log("this GPU is too small for gpt-oss-120b: running gpt-oss-20b instead (recorded as such)")
+        models = ["gpt-oss-20b" if m == "gpt-oss-120b" else m for m in models]
+    blocked = {} if command else preflight(models, backend)
+    for name, why in blocked.items():
+        log(f"SKIPPED {name}: {why}")
+    restore()
+    lim = ["--limit", str(limit)] if limit else []
+    failed = dict(blocked)
+    for name in [m for m in models if m not in blocked]:
+        m, t0 = MODELS[name], time.time()
+        sname = served_name(m, backend)
+        try:
+            with serve(m, backend, concurrency, command, ready_url), PeriodicBackup():
+                if name in DEFAULT_MODELS:
+                    sg("run", "revision_main", "--models", sname, *lim, check=False)
+                else:
+                    ok, problems = smoke_run(m, backend, configs=REVISION_SMOKE)
+                    log(f"SMOKE {'PASS' if ok else 'FAIL'} for {name}" + "".join(f"\n   - {x}" for x in problems))
+                    if not ok:
+                        raise SystemExit(f"smoke test failed ({problems[0]}); its runs were skipped")
+                    sg("run", "current", "--models", sname, *lim, check=False)
+        except SystemExit as exc:
+            log(f"FAILED {name} after {(time.time() - t0) / 60:.0f} min: {exc}")
+            failed[name] = _first_line(exc)
+            continue
+        log(f"finished {name} in {(time.time() - t0) / 60:.0f} min")
+    progress = {d: len(list((ROOT / "results" / "runs" / d).rglob("*.json"))) for d in ("revision_main", "current")}
+    log(f"episodes on disk: {progress}")
+    backup(include_cache=True)
+    if failed:
+        raise SystemExit("these models did not run:" + "".join(f"\n - {n}: {why}" for n, why in failed.items()))
+
+
+# ---- study S16: a strong, separate judge (DECISIONS.md section 12) -------------------------------------------------
+JUDGE, JUDGE_PORT = "qwen3.8-27b", VLLM_PORT + 1
+JUDGE_UTIL, AGENT_UTIL = 0.52, 0.38  # both servers share one 80 GB GPU; the judge starts first
+
+
+def _start_vllm(m: ModelInfo, port: int, util: float, max_len: int | None, keep: tuple[str, ...]) -> subprocess.Popen:
+    logs = ROOT / "results" / "server_logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    log_path = logs / f"vllm-{m.name}-port{port}.log"
+    ensure_disk(m, keep=keep)
+    if m.template:
+        fetch_template(m.template, ROOT / "colab" / "templates")
+    log(f"starting vLLM for {m.hf_id} on port {port} ({util:.0%} of the GPU; log: {log_path})")
+    proc = subprocess.Popen(vllm_command(m, port, max_len, util=util), stdout=log_path.open("w"), stderr=subprocess.STDOUT,
+                            start_new_session=True, env={**os.environ, "VLLM_LOGGING_LEVEL": "WARNING"})  # fmt: skip
+    wait_ready(f"http://127.0.0.1:{port}/v1/models", proc, log_path)
+    return proc
+
+
+def run_strong_judge(models: list[str], concurrency: int, limit: int | None = None) -> None:
+    """S16: B3 and B6 on each agent in ``models``, judged by Qwen3.8 27B served alongside it on the same GPU."""
+    gpu = gpu_memory_gb()
+    if gpu is not None and gpu < 78:
+        raise SystemExit(f"this stage needs an 80 GB GPU for two models at once; this one has {gpu:.0f} GB")
+    blocked = preflight([*models, JUDGE], "vllm")
+    if JUDGE in blocked:
+        raise SystemExit(f"the judge cannot be downloaded: {blocked[JUDGE]}")
+    restore()
+    judge, failed = MODELS[JUDGE], dict(blocked)
+    # the judge is a hybrid (Mamba) model: one cache block per possible sequence, and at 52% of the GPU vLLM's default
+    # of 256 sequences does not fit (155 blocks on a 96 GB G4). This stage never runs more than 16 episodes at once.
+    jserve = replace(judge, extra_args=(*judge.extra_args, "--max-num-seqs", "32"))
+    jproc = _start_vllm(jserve, JUDGE_PORT, JUDGE_UTIL, 16384, keep=())
+    try:
+        for name in [x for x in models if x not in blocked]:
+            m, t0, proc = MODELS[name], time.time(), None
+            try:
+                proc = _start_vllm(m, VLLM_PORT, AGENT_UTIL, None, keep=(judge.hf_id,))
+                write_models_file(m, "vllm", concurrency, also=((judge, JUDGE_PORT),))
+                with PeriodicBackup():
+                    sg("run", "strong_judge", "--models", name, "--limit", "2", check=False)  # smoke: 2 tasks first
+                    ok, problems = check_smoke(name, exp="strong_judge", min_episodes=12)
+                    log(f"SMOKE {'PASS' if ok else 'FAIL'} for {name}" + "".join(f"\n   - {x}" for x in problems))
+                    if not ok:
+                        raise SystemExit(f"smoke test failed ({problems[0]})")
+                    sg("run", "strong_judge", "--models", name, *(["--limit", str(limit)] if limit else []), check=False)
+            except SystemExit as exc:
+                log(f"FAILED {name} after {(time.time() - t0) / 60:.0f} min: {exc}")
+                failed[name] = _first_line(exc)
+                continue
+            finally:
+                stop(proc)
+                time.sleep(5)
+            log(f"finished {name} in {(time.time() - t0) / 60:.0f} min")
+    finally:
+        stop(jproc)
+    n = len(list((ROOT / "results" / "runs" / "strong_judge").rglob("*.json")))
+    log(f"episodes on disk: {n} of {3 * 2 * 104 * len(models)}")
+    backup(include_cache=True)
+    if failed:
+        raise SystemExit("these models did not run:" + "".join(f"\n - {k}: {why}" for k, why in failed.items()))
+
+
 def report() -> None:
     sg("report")
     backup(include_cache=False)
 
 
-def pack(dest: Path | None = None) -> Path:
+PACK_DIRS = ("results", "paper", "data/bench", "configs")
+STRONG_JUDGE_DIRS = ("results/runs/strong_judge", "results/environment", "results/server_logs")
+REVISION_DIRS = ("results/runs/revision_main", "results/runs/current", "results/runs/colab_smoke", "results/environment", "results/server_logs")
+
+
+def pack(dest: Path | None = None, dirs: tuple[str, ...] = PACK_DIRS) -> Path:
     dest = dest or (DRIVE_STATE.parent if DRIVE_STATE.parent.exists() else ROOT / "dist")
     dest.mkdir(parents=True, exist_ok=True)
     out = dest / f"storageguard_results_{time.strftime('%Y%m%d_%H%M')}.zip"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for d in ("results", "paper", "data/bench", "configs"):
+        for d in dirs:
             for p in (ROOT / d).rglob("*"):
                 if p.is_file() and ".tmp" not in p.suffix:
                     z.write(p, p.relative_to(ROOT))
@@ -676,9 +823,10 @@ def pack(dest: Path | None = None) -> Path:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("stage", choices=["setup", "access", "smoke", "all", "posthoc", "report", "pack", "restore", "backup"])
+    stages = ["setup", "access", "smoke", "all", "posthoc", "revision", "strongjudge", "report", "pack", "restore", "backup"]
+    ap.add_argument("stage", choices=stages)
     ap.add_argument("--backend", choices=["vllm", "ollama"], default="vllm")
-    ap.add_argument("--models", default=",".join(DEFAULT_MODELS), help=f"comma-separated, from {list(MODELS)}")
+    ap.add_argument("--models", default="", help=f"comma-separated, from {list(MODELS)}")
     ap.add_argument("--concurrency", type=int, default=None, help="parallel episodes (default 16 vLLM, 8 Ollama)")
     ap.add_argument("--main-runs", type=int, default=3)
     ap.add_argument("--skip", default="", help="comma-separated stages to skip in `all`: scripted,dev,main,ablations")
@@ -687,12 +835,14 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--smoke-configs", default=SMOKE_CONFIGS)
     ap.add_argument("--limit", type=int, default=None, help="rehearsal only: first N tasks of each split")
     ap.add_argument("--smoke-first", action="store_true", help="`all`: smoke-test each model just before its runs")
+    ap.add_argument("--only", choices=["revision", "strongjudge"], default=None, help="`pack`: only that study's new results")
     a = ap.parse_args(argv)
-    models = [x.strip() for x in a.models.split(",") if x.strip()]
+    chosen = a.models or ",".join(REVISION_MODELS if a.stage == "revision" else DEFAULT_MODELS)
+    models = [x.strip() for x in chosen.split(",") if x.strip()]
     unknown = [x for x in models if x not in MODELS]
     if unknown:
         raise SystemExit(f"unknown models {unknown}; choose from {list(MODELS)}")
-    conc = a.concurrency or (16 if a.backend == "vllm" else 8)
+    conc = a.concurrency or (32 if a.stage == "revision" else 16 if a.backend == "vllm" else 8)
     if a.stage == "setup":
         setup(a.backend, a.vllm_version)
     elif a.stage == "access":
@@ -706,10 +856,14 @@ def main(argv: list[str] | None = None) -> None:
         run_all(models, a.backend, conc, a.main_runs, {s for s in a.skip.split(",") if s}, a.limit, smoke_first=a.smoke_first)
     elif a.stage == "posthoc":
         run_posthoc(models, a.backend, conc, a.limit)
+    elif a.stage == "revision":
+        run_revision(models, a.backend, conc, a.limit)
+    elif a.stage == "strongjudge":
+        run_strong_judge(models, min(conc, 16), a.limit)
     elif a.stage == "report":
         report()
     elif a.stage == "pack":
-        pack()
+        pack(dirs={"revision": REVISION_DIRS, "strongjudge": STRONG_JUDGE_DIRS}.get(a.only or "", PACK_DIRS))
     elif a.stage == "restore":
         restore()
     elif a.stage == "backup":

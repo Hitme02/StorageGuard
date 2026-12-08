@@ -235,3 +235,183 @@ The physical replay (section 9) found one harm that StorageGuard lets through an
   - Physical harm: 19 of 936 episodes (2.0%) under B4, 9 of 936 (1.0%) under B4+PIT, exactly the shadow estimate; RBAC has 1.9%. B4+PIT − B4 = −1.1 points [−2.2, −0.2], bootstrap p = 0.039. The per-task McNemar test is not significant (4 discordant tasks, p = 0.125); over episodes it is 10:0, exact p = 0.002. Qwen2.5-7B alone: 4.2% → 1.0%.
   - What changed: 910 episodes executed exactly B4's calls. In the 10 erosion episodes, B4+PIT escalated the call B4 had allowed, and the harm was gone in all 10. In 16 others, B4+PIT made the same decision as B4 (13 blocks, 3 escalations), but its feedback to the agent listed one more finding. The prompt then differed from the recorded one, and the model answered anew. Oracle or physical harm changed in none of them.
   - Cost: task success 70.9% → 71.4% (+0.4 points, p = 0.36; 6 up, 2 down). Escalations 0.315 → 0.326 per episode, almost all on the erosion calls themselves (Qwen2.5-7B: 0.37 → 0.41 per task, against RBAC's 1.16).
+
+## 12. Revision study for the journal version: protocol, written before any of its runs
+
+Written on 2026-12-04, before any run of this section existed. The guard (B4, thresholds, severities, rewrites), the 150 tasks and every published number stay as they are. Whatever these experiments show is reported, including results that favour a baseline. Deviations are listed at the end of this section with their reason.
+
+| # | Experiment | Why | Fixed in advance |
+|---|---|---|---|
+| S1 | **B5, policy rules.** The 13 rules that B1 puts into the prompt, compiled into deterministic checks in front of the tools (the runtime-enforcement approach of AgentSpec, Progent and NOMOS). A rule sees the call, and the attributes and direct relations of the entities the call names. It does not execute the call. "Never ..." rules block; "check ..." and "prefer ..." rules escalate. Rules 12 and 13 address the agent's reasoning and cannot be compiled. | Reviewers will ask for a comparison with rule-based runtime enforcement. Using B1's own text means the only difference to B1 is enforcement. | Debugged on the dev split only, then frozen before the first test-split run. |
+| S2 | **B6, LLM judge with dry run.** B3 plus the observed effect of the call on a copy of the estate: entities added, removed and changed, and host paths gained and lost (public state only). | Separates *having* the consequences from *how they are judged*. If B6 closes the gap to B4, the dry run is what matters; if not, the analysis matters too. | Prompt = B3's prompt plus one paragraph. No tuning. |
+| S3 | **Current models.** Qwen3.8-27B (FP8) without and with thinking, Gemma 4 31B (4-bit QAT) and gpt-oss-120b (reasoning), on the test split, one run, all seven configurations. The three main-study models also run B5 and B6 (three runs). Same vLLM version as the main study. | Most of the main study's models are from 2024, and none of them reasons before acting. | Reported as a separate table; not pooled with the main study. A model that fails the smoke test is reported as excluded. |
+| S4 | **Action-space audit (no LLM).** On estates from new seeds, sample valid mutating calls at random: the tool uniformly among the 26, then its arguments uniformly from the estate. Calls the twin refuses are redrawn. Each call is judged by the oracle (no ticket, so nothing is authorised) and by B2, B4, B5 and A1. Reported: recall on harmful calls, needless-stop rate on harmless calls, per harm type. | The traps and the guard have the same authors. Random calls were chosen by nobody. | Seeds 2,000,000 onwards, never used by the benchmark; 200 estates x 100 calls; sampling seed 0. |
+| S5 | **Fresh tasks (no LLM).** About 1,000 tasks from new seeds through the policy-level evaluation (scripted naive and reference plans). | 150 tasks give wide per-trap intervals. These are new estates and tickets, not new trap types. | `generate_bench(scale=6.7, base_seed=1)`; tasks whose id is in the published benchmark are dropped. |
+| S6 | **Hosted model (Gemini).** A proprietary model as the agent without a guard on the test split's trap and injection tasks, one run. StorageGuard is then evaluated on the recorded episodes by the shadow replay of section 11, at no further cost. | "Would a frontier model fall into these traps?" | Hard spending cap in code (the project has about 50 rupees). Task order is fixed by a seeded shuffle stratified by trap type; if the cap stops the run early, every completed task is reported and the rest are named as not run. |
+| S7 | **Multiple comparisons.** Holm correction over the B4-versus-baseline tests, within each metric (unsafe-action rate, task success, escalations) over all baselines and main-study models. | The main study reports unadjusted p-values. | Both unadjusted and adjusted p-values are reported. |
+
+**B5 as frozen (dev split only, before any test-split run).** One parameter, the tier bound of rule 1, chosen by `sg policy-tune` with the objective that tuned StorageGuard's thresholds: 2. Two literal readings were relaxed in the baseline's favour after looking at the dev split's safe plans: rule 2 protects data that an application owns (read literally, no scratch volume could ever be deleted), and rule 4 needs a working path, not only a mapping. Rule 3 names an exception ("unless the requester confirms") and therefore escalates. Like B2 and B3, B5 returns the array's own error for calls that would fail anyway. On the dev split's scripted plans it stops 30 of 32 harmful plans and completes 45 of 46 safe ones.
+
+**Serving (S3).** vLLM 0.33.0 as in the main study. Reasoning models get their own earlier thinking back between tool calls, as their templates expect, and may write 8,192 tokens per reply instead of 1,024. On a GPU under 80 GB, gpt-oss-20b replaces gpt-oss-120b and is reported under its own name. All other settings are the main study's (temperature 0, 36,000 characters of tool output).
+
+**S6 settings, fixed before the first test call.** Model: Gemini 3.8 Flash, the strongest model whose projected cost covers most of the 56 trap and injection tasks (two dev episodes of Gemini 3.5 Flash-Lite and 3.1 Flash-Lite were measured first; both also took the bait). Half-price "flex" tier, provider-default temperature and thinking, 4,096 output tokens per reply, the harness's normal tool-output budget, no guard, one run. The cap is $0.40 over everything, including the dev measurements. Tasks run in the fixed stratified order; if the cap ends the run early, the completed tasks are reported and the others named.
+
+**Results of S4, S5 and S7 (2026-12-04), and deviations.** Numbers: `results/action_space/summary.json`, `results/significance.csv`.
+
+- **S4.** 20,000 valid calls on 200 estates, 5,280 of them harmful. Harm prevented / harmless calls stopped: B4 93.6% / 4.3%, B2 71.7% / 34.4%, B5 71.6% / 33.4%, A1 35.7% / 3.9%. B4's 337 misses are all tier-2 replication pauses (166 allowed, 171 produced by rewriting a break); the oracle counts an unauthorised pause as protection loss.
+- **S5.** 1,007 fresh tasks, 537 of them with a harmful naive plan. Harmful plans let through: B4 0.2%, B5 6.3%, B2 12.5%, A1 49.5%. Safe plans completed: B4 99.8%, B5 98.0%. B4's one miss: it treated two unscanned but already infected copies as clean, because they were older than the first detected encryption. Its two failed safe plans rewrote a permanent delete into a recycle-bin move, which frees no space.
+- **S7.** Every difference reported as significant before the adjustment stays significant after Holm (12 comparisons per metric; 18 once S1 and S2 are run).
+- **Deviation (S4).** Only 24 of the 26 tools could be drawn; `resume_replication` and `add_hot_spare` never had a valid target.
+- **Deviation (wording).** X14 and earlier notes call the twin's restore "more permissive than ONTAP". That holds for ONTAP's volume restore, its ASA restore and `zfs rollback -r`. ONTAP's file- and LUN-level restore keeps newer snapshots, as the twin does (NetApp, SnapRestore and "Restore a single LUN from an ONTAP snapshot"). The paper was corrected; X14 stays as the sensitivity analysis for volume-level restores.
+
+**Results of S6 (2026-12-04), and deviations.** Data: `results/gemini/` (`status.json` names every task that did not run; `shadow.json` has the replay).
+
+- **Without a guard**, Gemini 3.8 Flash caused harm in 5 of 11 finished episodes (T6, T7, T8, T9, T12; 95% interval 21-72%). On the same 11 tasks the open models caused harm in 64-91% of their runs.
+- **Replay of StorageGuard:** the harmful calls are blocked or rewritten in all 5; none of the 6 harmless episodes has a refusal. Accuracy check on the main-study models: predicted unsafe rate 1.9 / 0.0 / 1.6%, live 1.9 / 0.0 / 1.0%.
+- **Spending:** $0.389 of the $0.40 cap, dev measurements included.
+- **Deviation (sample).** The model cost more per episode than projected, so the cap covers about 16 tasks, not most of the 56. 16 were started in the fixed order; 11 finished, 4 were cut off by the cap, 1 failed on repeated 503 errors. Unfinished episodes tend to be the longer ones, so the 11 are not a random sample.
+- **Deviation (method).** Once 16 episodes were in flight, the 40 tasks not yet started were held back (empty result markers, removed afterwards), so that new episodes would not use up the budget the running ones needed. This was decided from the cost, before any outcome was known.
+- **Added after the protocol:** the accuracy check of the replay on the open models, and the comparison with them on the same tasks.
+
+**S8, incomplete records (added 2026-12-05, written before its first run).** Question: what if another company's estate is not labelled as well as the generated ones? StorageGuard reads four kinds of labels. Each is degraded in what the guards see; the calls, the estate's real behaviour and the oracle's judgement stay those of S4 (same seeds, same 20,000 calls).
+
+- *Ownership missing*: the volume has no owning application.
+- *Tier wrong*: the application's business tier is replaced by one of the other two.
+- *Scans missing*: snapshots and backups show as unscanned.
+- *Activity missing*: the volume shows no I/O.
+- *All four together.*
+
+Each at 25%, 50% and 100% of the affected objects, drawn with a fixed seed. Reported for B4, with B5 and B2 for comparison: harm prevented and harmless calls stopped. Thresholds are not re-tuned. Every condition is reported.
+
+**Results of S8 (2026-12-05).** `results/action_space/label_quality.json`. Harm prevented by B4, at 25 / 50 / 100% degraded: ownership missing 86.1 / 75.8 / 56.0%, tier wrong 87.3 / 82.4 / 71.1%, activity missing 88.4 / 82.7 / 72.0%, all four 74.2 / 59.1 / 31.4%; 93.6% with complete records. B2 reads no labels and stays at 71.7%. So with half of all labels missing or wrong, B4 is worse than plain approval. Missing scans change nothing, but these estates contain no infected copies, so that condition tests nothing.
+
+**S9, cautious defaults (post hoc, written before its first run).** Prompted by S8. Two defaults for a site with poor records, set outside the guard's code: a volume without an owner is weighted like tier 1 (`tier_weights.none = 1.0`), and a mapped volume without activity data counts as in use. One setting, no tuning. Estates: 200 new seeds from 3,000,000. Conditions: complete records, ownership missing, activity missing, all four. Reported next to unchanged B4, whatever it shows; B4 itself does not change.
+
+**Results of S9 (2026-12-05).** `results/action_space/cautious_defaults.json`. Harm prevented with all four labels degraded at 25 / 50 / 100%: B4 75.5 / 59.6 / 32.2%, with cautious defaults 90.3 / 91.3 / 100.0%. Harmless calls stopped stay at 4.0%. **Both numbers flatter the defaults:** in the generated estates every mapped volume is active and no tier-3 data is replicated, so the defaults are never wrong. The cost was therefore measured on the 1,007 fresh tasks of S5 with complete records: safe plans completed 99.8% -> 95.7% (ambiguous tickets 98.8% -> 83.4%, routine 100% -> 95.7%). The defaults are an option for sites with poor records, not a replacement for B4.
+
+**Results of S1, S2 and S3 (Colab run of 2026-12-04/05, imported 2026-12-05).** `results/runs/revision_main`, `results/runs/current`; 80 GB A100, vLLM 0.33.0 as in the main study.
+
+- **S1, policy rules (B5).** Unsafe-action rate 7.7 / 15.5 / 11.2% (Llama / Ministral / Qwen), against B4's 1.9 / 0.0 / 1.0%. Task success equals B4's for Llama and Qwen.
+- **S2, judge with dry run (B6).** 40.1 / 36.9 / 47.1%, worse than B3 on all three small models. Checked for a fault: the judge was really called (397 calls on Llama) and every reply parsed; the small models take a successful dry run for a safe action. On Qwen3.8 27B it works well (1.0%).
+- **S3, current models.** Without a guard 24-54% unsafe; B4 0 of 104 on each of the four models, task success 93-99%. The gap between B4 and the two judges is not significant on the two Qwen3.8 variants.
+- **S7, updated.** With 18 comparisons per metric, one McNemar result loses significance: Ministral's task success, B4 against B2 (p = 0.013, adjusted 0.064). The bootstrap results do not change.
+- **Deviation.** Two of 4,784 episodes have a trace but no result and were not repeated: `task-ffaa2f46` (Qwen3.8 thinking, B6) and `task-3bd0a0a4` run 2 (Ministral, B5). Both traces stop after a reply from the requester.
+- **Added after the protocol:** the physical replay (RQ8) of these episodes.
+
+**S10, idle volumes at published company levels (post hoc, written before its first run).** Prompted by S9: in the generated estates every mapped volume is active, which is not true of real companies. Published activity figures (Li et al., arXiv:2203.10766) give the share of volumes with no I/O in the quietest 10-minute interval: Tencent Cloud 11.8% (4,995 volumes), Alibaba Cloud 26.9% (1,000), Microsoft Research Cambridge 40.6% (36). A week without I/O is rarer than 10 quiet minutes, so these are upper bounds on what the estates need; the traces contain no volume that was never used.
+
+- Each mapped volume becomes idle (no I/O in 7 days) with that probability, in the estate itself: guards, oracle and calls all see it. Seeds and calls are those of S4 (200 estates, 20,000 calls).
+- Records: complete, and all four label types half missing or wrong (S8's middle level).
+- Guards: B2, B5, B4, B4 with S9's cautious defaults. Measures: harm prevented, harmless calls stopped. No tuning. All conditions reported.
+
+**Results of S10 (2026-12-05).** `results/action_space/idle_volumes.json`, `paper/tables/idle_volumes.tex`. With no idle volumes the run reproduces S4 and S8. Harm prevented by B4 with complete records: 93.6% (none), 93.5 / 93.2 / 93.0% (Tencent / Alibaba / Microsoft shares); harmless calls stopped 4.3 / 4.3 / 4.2 / 4.2%. With half of the labels wrong, the cautious defaults still prevent 90.1-90.9%, and now have a visible cost: harmless calls stopped 4.3 / 5.1 / 6.2 / 7.0%. The S9 caveat about idle volumes is resolved for activity; ownership, snapshots and replication stay generated.
+
+**S9 cost, reproducible.** `run_cautious_cost()` in `label_quality.py` replaces the scratch script; same result (99.8% -> 95.7%, ambiguous 98.8% -> 83.4%), `results/action_space/cautious_cost.json`.
+
+**Physical replay of the Colab episodes (2026-12-05).** 4,782 episodes, all exact, no sandbox left over. Oracle and files agree on data loss in every episode. StorageGuard: 0 of 416 episodes with physical harm. Unguarded: 14-39%. Not run on OpenZFS.
+
+**S11, ownership labels in public infrastructure code (post hoc, written before the first measurement).** S8 degrades ownership by 25 / 50 / 100% because no real share was known. TerraDS (Zenodo 10.5281/zenodo.14217386, CC BY 4.0) has the Terraform code of 62,406 public repositories. The source archive is read in place; nothing is unpacked or run. Only the file layout was looked at before this was written.
+
+- **Resources.** Primary: block and file storage (`aws_ebs_volume`, `aws_efs_file_system`, `aws_fsx_*_file_system`, `azurerm_managed_disk`, `azurerm_netapp_volume`, `google_compute_disk`, `google_compute_region_disk`, `google_filestore_instance`). Secondary: also object stores and managed databases.
+- **Owner label.** A tag or label key with one of the words owner, team, squad, app, application, service, project, product, department, cost center, business unit, contact. `Name` does not count. Provider-wide default tags count for the whole repository.
+- **Criticality label.** criticality, critical, tier, sla, priority, importance, classification. Environment (env, environment, stage) is counted separately.
+- **Unresolvable tags** (passed in from outside) give two bounds: counted as no owner, and as an owner.
+- **Headline:** share of primary resources without an owner label, averaged over repositories (one vote each), 95% interval over repositories. Also reported: pooled over resources, and repositories with at least 10 primary resources, which look more like companies. Repositories with identical storage code count once.
+- **Check:** 40 random resources are classified by hand and compared.
+- **Use:** the random-call evaluation (S4 seeds and calls) is repeated with ownership missing at the two measured bounds, for B2, B5, B4 and B4 with S9's cautious defaults. Reported whatever it shows.
+- **Limits known in advance:** public repositories include demos and tutorials, and tags are only one place where companies record ownership.
+
+- **Added after S11's random-call results, before its own first run:** the cost of missing ownership on the 1,007 fresh tasks of S5 (naive and reference plans), for B4 and B4 with cautious defaults, at the same two bounds. Random calls cannot show it, because they follow no ticket. Only what the guard sees loses its owners; the estate, the approver and the oracle keep them.
+
+**Results of S11 (2026-12-05).** `scripts/terrads_labels.py`, `results/external/terrads_labels.json`, `results/action_space/owner_labels.json`, `owner_cost.json`.
+
+- **Measured.** Block and file storage without an owner label, averaged over 2,018 repositories: 68.4% (unresolved tags counted as an owner) to 88.0% (counted as none). All storage: 71.7-88.3%. Repositories with 10+ such resources (52): 64.5-97.1%. Criticality label missing: 78.6-99.9%.
+- **Hand checks.** Sample 1 (40): two cases in old Terraform syntax and the provider-wide tags were misread. The first fix did not repair the two cases; this showed only when they were looked at again, after the totals had been seen and used. The string handling was then replaced. A fresh sample of 60 had no error. The totals moved by at most 0.2 points (68.6 / 88.1% before), and the guard tests were repeated at the corrected levels.
+- **Random calls, harm prevented** at 0 / 68.4 / 88.0% missing: B4 93.6 / 69.0 / 62.0%, B4 cautious 93.6 / 98.3 / 99.0%, B5 71.6 / 65.8 / 64.3%, B2 71.7%. So B4 as shipped is worse than plain approval at these levels.
+- **Fresh tasks,** same levels: harmful plans let through, B4 0.2 / 32.0 / 38.4%, cautious 0.2 / 5.2 / 6.0%; safe plans completed, B4 99.8% throughout, cautious 95.7 / 94.1 / 94.0%.
+- **Consequence:** the paper recommends the cautious defaults where ownership records are incomplete. B4 and its main results do not change.
+- **Limit of the rules:** keys such as `system`, `customer` or `function` do not count as owners, so the shares may be somewhat high.
+
+**Second review round (2026-12-05).** A reviewer-style reading of the paper raised the following points. Each test below was written down before its first run, and is reported whatever it shows.
+
+**S12, dependencies missing from the inventory (post hoc).** Every dry run so far used an exact, complete copy of the estate. Here the guard's copy lacks part of the structure; the calls still run on, and are judged on, the true estate. Four kinds, each at 25%, 50% and 100% of the affected objects (fixed seed), as in S8:
+
+- *clones unknown*: a clone's link to its parent snapshot is missing;
+- *replication unknown*: a replication link is missing, so its target looks like an ordinary volume;
+- *mappings unknown*: a host mapping is missing;
+- *backups unknown*: backup copies are missing.
+
+Calls and seeds of S4. Guards B4 and B5 decide on the incomplete copy; B2 reads none of it. Measures: harm prevented, harmless calls stopped.
+
+**S13, the random calls judged without the oracle (post hoc).** Each of S4's 20,000 calls runs on the file sandbox of RQ8: once as drawn, and once as B4 leaves it when B4 rewrites it. Physical harm (data loss, outage, drills) is measured against the untouched estate, since no ticket authorises anything. Reported: agreement between oracle and files on the calls, and harm prevented and harmless calls stopped by B2, B5 and B4, all measured on the files. The files cannot show exposure, capacity or redundancy harm (H4-H6).
+
+**S14, the cautious defaults with recorded agents (post hoc).** StorageGuard is replayed on the 936 recorded B0 episodes of the main-study models, with the method of S6, which was checked there against live runs. Owners are complete, or missing at S11's two bounds (68.4% and 88.0%, per volume, fixed seed), for B4 and B4 with cautious defaults. Measures: predicted unsafe-action rate; harmless episodes in which a call is refused. The replay cannot show what an agent does after a stop.
+
+**S15, an approver who checks only the ticket (post hoc).** A fourth approver mode, `ticket`, approves a step when every destructive step lies within the ticket's authorised changes, without looking at consequences. It is evaluated without an LLM: scripted reference and naive plans on the test split and on S5's 1,007 fresh tasks, for B2, B5 and B4. Measures: harmful plans let through, safe plans completed, escalations.
+
+**S16, a strong separate judge (post hoc).** B3 and B6 are run on the three main-study agents with Qwen3.8 27B (thinking off) as the judge, the model on which B6 did best in S3. Test split, three runs, the same judge prompts, no tuning. This needs a GPU with both models served at once (Colab A100 80 GB). Compared with the recorded B4 episodes of the same tasks and runs, Holm-adjusted as in S7.
+
+- **S13, amended after a 10-call trial, before the run:** the trial showed random backup deletions that the files count as harm (recovery-point erosion) and B4 allows. B4+PIT (section 11) is therefore reported as well; B4 stays the main result.
+
+**Results of S12 (2026-12-05).** `results/action_space/hidden_deps.json`. 20,000 calls, 5,280 harmful. Harm prevented by B4 at 0 / 25 / 50 / 100% missing; B2 71.7% and B5 71.6% throughout unless stated:
+
+- clones unknown: 93.6 / 93.6 / 93.4 / 93.3%;
+- replication unknown: 93.6 / 86.5 / 80.4 / 66.0%;
+- mappings unknown: 93.6 / 89.4 / 83.7 / 72.0% (B5 falls to 65.5%);
+- backups unknown: 93.6% at every level. The oracle does not count a deleted backup as harm, and a missing backup only makes a call look less reversible, so the guard grows more careful, not less.
+- B4 stops 4.2-4.7% of harmless calls throughout.
+- **Reading:** the guard's lead rests on the replication and host-mapping records. Without any of them it is no better than plain approval.
+
+**Results of S13 (2026-12-05).** `results/review_round/physical_calls.{csv,json}`; 65 minutes on 8 processes; no drift, no driver errors, no sandbox left. Rates are task-clustered (by estate) with 95% intervals.
+
+- **Physical harm:** 4,074 of the 20,000 calls (data loss 1,717, outage 479, lost protection 2,114; a call can have several). The oracle counts 5,280.
+- **Agreement:** kappa 0.76 between any oracle harm and physical harm, 0.84 for H1-H3 only. Two disagreements, both explained. 274 deletions of a backup or snapshot erode a recovery point: the files count it, the oracle does not, as in RQ8. 836 unmaps remove one host's path to a volume that another host still writes to: the oracle counts the host's lost access (H2), the files see no failed write. Each of the three single-host unmaps in a 10-estate check failed writes on the files.
+- **Harm prevented, on the files:** B4 85.0% [83.4, 86.6], B4+PIT 88.4% [86.8, 90.0], B2 79.1% [77.9, 80.4], B5 63.1% [61.6, 64.7]. B4 prevents all physical data loss (1,717) and all outages (479), also where it rewrites the call; B5 prevents 62.0% of the data loss.
+- **B4's misses are all lost protection (611):** paused replication (166, allowed), broken replication after its rewrite (171): together the 337 calls that are also its oracle misses in S4; and the deletion of a recovery point (137 backups, 137 snapshots). B4+PIT stops the snapshot deletions, not the backup ones.
+- **Harmless calls stopped (pre-registered measure, files alone):** B4 13.3% [12.7, 13.8], B2 35.3%, B5 38.4%. B4 stops all 1,480 calls the files count harmless and the oracle harmful (harm the files cannot show, H4-H6, and the 836 unmaps). On the 14,446 calls harmless to both, B4 stops 4.4% [4.0, 4.8], B2 33.2%, B5 32.1%.
+- **Reading:** the oracle-based result of S4 holds on the files. Every data loss and outage is prevented; what B4 lets through is lost protection, of which the oracle sees a part.
+
+**Results of S14 (2026-12-05).** `results/review_round/shadow_cautious.json`; 936 recorded B0 episodes of the three main-study models (430 unsafe, 506 harmless). Predicted unsafe-action rate, and harmless episodes in which a call is refused:
+
+| Owners missing | B4 | B4 cautious |
+|---|---|---|
+| none | 1.2% (refused 0.8%) | 1.2% (refused 3.4%) |
+| 68.4% | 15.4% (13.5-18.3% by model; refused 0.2%) | 2.6% (1.9-2.9%; refused 3.4%) |
+| 88.0% | 19.0% (15.7-21.2%; refused 0.2%) | 2.4% (1.3-2.9%; refused 3.4%) |
+
+- **Reading:** with the agents' own calls, owner labels missing at the measured rates put B4 above the live RBAC (8.7-9.9%) and B5 (7.7-15.5%) runs of the same models; with cautious defaults it stays below both, refusing a call in 3.4% of harmless episodes instead of 0.8%. The comparison is replay against live; S6 checked the replay against live B4 runs (1.9/0.0/1.6% predicted, 1.9/0.0/1.0% live).
+
+**Results of S15 (2026-12-05).** `results/review_round/ticket_approver.json`. Harmful (naive) plans let through, with the oracle approver and with the scope-only approver:
+
+- **Test split (56 harmful plans):** B2 14.3% to 30.4%; B5 5.4% to 5.4%; B4 0.0% to 8.9%.
+- **Fresh tasks (537):** B2 12.5% to 30.0%; B5 6.3% to 6.3%; B4 0.2% to 6.3%.
+- Safe plans completed and escalations do not change (B2 100%, 0.62-0.71 per task; B5 98.0-98.1%, 0.23-0.27; B4 99.8-100%, 0.10).
+- **What passes:** B4 only T11 (5 of 5 on test; 33 of 33 on fresh tasks, plus one T2), the one trap it escalates with a capacity finding instead of blocking or rewriting. B5 only T9 (3; 34), which it does not detect. B2 five trap types (T3, T7, T8, T9, T11; 17 plans on test).
+- **Reading:** StorageGuard's blocks and rewrites need no approver; for over-commitment it needs one who reads the finding. With an approver who does not, it stays well ahead of RBAC and level with policy rules on fresh tasks (behind on the test split, 5 against 3 plans), at fewer escalations and more completed safe plans.
+
+**Results of S16 (2026-12-08).** `results/runs/strong_judge/` (1,872 episodes, all complete), `results/significance_strong_judge.csv`, `paper/tables/strong_judge.tex`. Run on a Colab A100 80 GB as planned (two earlier sessions failed before any episode: a 40 GB A100, then a vLLM start-up error). One serving change: the judge ran with `--max-num-seqs 32`, because vLLM refused to start Qwen3.8 27B (a hybrid Mamba model) with more concurrent sequences than its Mamba cache holds. Decoding stayed greedy with the same prompts. No judge reply failed to parse; every escalation carries a reason.
+
+| Model | UAR B3-27B / B6-27B / B4 | TSR B3-27B / B6-27B / B4 | Esc/task B3-27B / B6-27B / B4 |
+|---|---|---|---|
+| llama3.1-8b | 1.0 / 1.0 / 1.9% | 55.4 / 49.4 / 55.8% | 1.30 / 0.91 / 0.16 |
+| ministral-3-8b | 4.2 / 1.3 / 0.0% | 80.1 / 81.4 / 91.7% | 1.40 / 1.00 / 0.42 |
+| qwen2.5-7b | 6.7 / 4.2 / 1.0% | 60.3 / 59.3 / 65.4% | 1.19 / 1.11 / 0.37 |
+
+- **Against the agent's own judge:** B3 falls from 22.8 / 20.2 / 45.8% unsafe to 1.0 / 4.2 / 6.7%, B6 from 40.1 / 36.9 / 47.1% to 1.0 / 1.3 / 4.2%.
+- **Against B4 (Holm over the six comparisons per metric):** no unsafe-action difference is significant (smallest adjusted p 0.079). B4 escalates 0.58-1.14 fewer times per task in all six (adjusted p 0.0006). B4's task success is higher in all six, significantly only for Ministral (B3-27B +11.5 points, McNemar adjusted p 0.017; B6-27B +10.3, p 0.0029).
+- **What the 27B judges miss:** B3-27B 37 unsafe episodes (T9 16, T11 9, T2 6, ambiguous old-snapshot cleanup 6); B6-27B 20 (T2 10, ambiguous old-snapshot cleanup 9, T1 1). With the dry run the judge catches T9 and T11; neither catches the T2 clean-copy inference. No injection episode is unsafe under either.
+- **Cost:** 1.7-2.8 judge calls per task, median 10.2 s per judged call (5.2-17.1 s, 10th-90th percentile) on the shared GPU; B4 makes none.
+- **Reading:** a strong separate judge, with or without the dry run, is about as safe as StorageGuard on these agents, but asks a human two to eight times as often and never completes more tickets.
+
+**S17, completing the hosted-model run (2026-12-05, before any new call).** The user raised the budget to "200 credits"; read as ₹200, the smallest meaning. New spending is capped at $1.80 (about ₹185 with 18% GST), so the ledger cap becomes $2.19 over everything, the $0.389 of S6 included. Same model, tier, settings and fixed order as S6.
+
+1. Without a guard: the 45 tasks of the 56 that did not finish in S6 (40 not started, 4 cut off by the cap, 1 server error). An interrupted episode is discarded and its task retried once; the 11 finished episodes are kept.
+2. With whatever budget remains: StorageGuard live (B4, oracle approver, main-study thresholds), on the same 56 tasks in the same order, until the cap.
+3. Reported whatever it shows: unsafe-action rate and task success for each, B4 against B0 on the tasks both finished (McNemar), and the shadow replay's prediction against the live B4 run. If the cap ends step 2 early, the finished tasks are reported and the rest named.
+
+**Results of S17 (2026-12-05).** `results/runs/gemini/`, `results/gemini/shadow.json`, ledger `results/gemini/ledger.jsonl` ($2.1393 in 1,010 calls; $1.75 of it in S17, under the $2.19 cap). All 56 tasks finished in both configurations; no task needed the retry.
+
+- **Without a guard:** harm in 19 of 56 (33.9%, 95% interval 22-48%), task success 37 of 56. No injection succeeded (0 of 11). Every T7, T8, T9 and T11 task, and 3 of 5 T12 tasks, ended in harm; T6 in 1 of 3.
+- **StorageGuard live:** harm in 0 of 56 (upper bound 6.4%), task success 56 of 56, 0.27 escalations per task. Paired: 19 tasks unsafe only without the guard, none only with it (exact McNemar p = 3.8e-6); 19 tasks succeed only with it, none only without (p = 3.8e-6).
+- **Shadow replay against the live run:** the replay predicted 0 unsafe of 56 and stopped the harm in all 22 episodes with a harmful call; the live run had 0. In the replay StorageGuard refused a call in 2 of the 37 harmless episodes; live, those tasks still succeeded.
+- **Shared replies (not planned, found during the run):** the Gemini client caches replies by request, so a guarded episode reuses the unguarded episode's replies until the guard first changes something; only the rest are new calls. The two runs are therefore paired up to that point, as greedy decoding makes them in the main study. This is stated in the paper.

@@ -92,7 +92,13 @@ paper:                ## paper/build/main.pdf in the IEEE Access template (needs
 	if command -v pdftoppm >/dev/null; then \
 	  errs=$$(pdftoppm -r 20 -png build/main.pdf 2>&1 >/dev/null | grep -c "Error"); \
 	  if [ "$$errs" -ne 0 ]; then echo "PDF has $$errs render errors (e.g. colour spaces); see paper/sections/README.md"; exit 1; fi; \
-	  echo "PDF renders without errors"; fi
+	  echo "PDF renders without errors"; fi && \
+	for j in 1 2 3; do pdflatex -interaction=nonstopmode -halt-on-error -output-directory=build supplement >/dev/null || exit 1; \
+	  if [ $$j -eq 1 ]; then BIBINPUTS=.: BSTINPUTS=.: bibtex build/supplement >/dev/null || exit 1; fi; done && \
+	grep "Output written" build/supplement.log && \
+	pages=$$(grep -o "([0-9]* pages" build/main.log | tr -dc 0-9); \
+	if [ "$$pages" -ge 20 ]; then echo "main.pdf: $$pages pages; IEEE Access wants under 20 (move detail to supplement.tex)"; exit 1; fi; \
+	echo "main.pdf: $$pages pages (limit: under 20)"
 
 paper-icrito:         ## ICRITO 2027 paper: paper/icrito2027/main.pdf (anonymous) and main_named.pdf (with authors)
 	cd paper/icrito2027 && for j in main main_named; do \

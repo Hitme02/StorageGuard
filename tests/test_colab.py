@@ -152,11 +152,11 @@ def test_full_pipeline_rehearsal_against_fake_vllm(tmp_path, monkeypatch):
                 command=cmd, ready_url=f"http://127.0.0.1:{port}/v1/models")  # fmt: skip
     runs = work / "results" / "runs"
     n = {exp: len(list((runs / exp).rglob("*.json"))) for exp in ("scripted", "dev", "main", "ablations")}
-    # scripted: 2 plans x 6 configs; dev: 9 configs; main: 5 configs x 2 models; ablations: 12 configs
-    assert n == {"scripted": 12, "dev": 9, "main": 10, "ablations": 12}, n
+    # scripted: 2 plans x 7 configs; dev: 9 configs; main: 5 configs x 2 models; ablations: 12 configs
+    assert n == {"scripted": 14, "dev": 9, "main": 10, "ablations": 12}, n
     assert (work / "results" / "REPORT.md").exists() and (work / "results" / "episodes.csv").exists()
     assert len(list((work / "paper" / "figures").glob("*.pdf"))) == 6
-    assert len(list((drive / "results" / "runs").rglob("*.json"))) == 43  # mirrored to "Drive"
+    assert len(list((drive / "results" / "runs").rglob("*.json"))) == 45  # mirrored to "Drive" (14 + 9 + 10 + 12)
     assert (drive / ".cache").exists()
 
 
@@ -273,7 +273,7 @@ def test_notebooks_parse_and_only_call_existing_stages():
     import ast
     import re
 
-    stages = {"setup", "access", "smoke", "all", "posthoc", "report", "pack", "restore", "backup"}
+    stages = {"setup", "access", "smoke", "all", "posthoc", "revision", "strongjudge", "report", "pack", "restore", "backup"}
     for name, nb in _notebooks().items():
         code = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
         for src in code:
@@ -442,3 +442,90 @@ def test_llama_notebook_has_only_the_required_cells():
     assert 'run("setup"' in code[2] and re.search(r'^LLAMA\s*=\s*"llama3.1-8b"', code[1], re.M)
     assert '"--models", LLAMA' in code[3] and "SCALE" not in "".join(code)  # finished scale models are not touched
     assert "download_results()" in code[4]
+
+
+def test_current_models_serve_with_reasoning_and_request_settings(tmp_path):
+    from storageguard.agent.llm_client import load_models
+
+    assert set(sgc.REVISION_MODELS) <= set(sgc.MODELS)
+    think = " ".join(sgc.vllm_command(sgc.MODELS["qwen3.8-27b-think"]))
+    assert "--reasoning-parser qwen3" in think and "--max-model-len 65536" in think and "--language-model-only" in think
+    assert "--reasoning-parser" not in " ".join(sgc.vllm_command(sgc.MODELS["qwen2.5-7b"]))
+    assert "--max-model-len 32768" in " ".join(sgc.vllm_command(sgc.MODELS["qwen2.5-7b"]))  # main study unchanged
+    specs = [load_models(sgc.write_models_file(sgc.MODELS[n], "vllm", 32, tmp_path / f"{n}.yaml"))[n]
+             for n in ("qwen3.8-27b", "qwen3.8-27b-think", "qwen2.5-7b")]  # fmt: skip
+    plain, thinking, old = specs
+    assert plain.model == thinking.model  # same weights, only the thinking switch and the reply budget differ
+    assert plain.extra["extra_body"]["chat_template_kwargs"] == {"enable_thinking": False} and plain.max_tokens == 1024
+    assert thinking.extra["extra_body"]["chat_template_kwargs"] == {"enable_thinking": True} and thinking.max_tokens == 8192
+    assert old.extra == {} and old.max_tokens == 1024 and old.concurrency == 16
+
+
+def test_revision_stage_order_and_small_gpu_fallback(tmp_path, monkeypatch, capsys):
+    served, calls = _fake_stages(monkeypatch, tmp_path, fail={"gemma4-31b"})
+    monkeypatch.setattr(sgc, "hf_access", lambda m, **k: None)
+    monkeypatch.setattr(sgc, "gpu_memory_gb", lambda: 40.0)
+    with pytest.raises(SystemExit, match="gemma4-31b"):
+        sgc.run_revision(sgc.REVISION_MODELS, "vllm", 32)
+    assert served == ["qwen2.5-7b", "llama3.1-8b", "ministral-3-8b", "qwen3.8-27b", "gpt-oss-20b", "qwen3.8-27b-think"]
+    exps = [c.split()[1] for c in calls if c.startswith("run ") and "smoke" not in c.split()[1]]
+    assert exps == ["revision_main"] * 3 + ["current"] * 3
+    assert all("policy_rules" in c for c in calls if c.startswith("run smoke"))
+
+
+@pytest.mark.skipif(not (ROOT / "data" / "bench" / "tasks.json").exists(), reason="benchmark not generated")
+def test_revision_rehearsal_against_fake_vllm(tmp_path, monkeypatch):
+    """`revision` with --limit 1: B5/B6 on a main-study model, all seven configurations on a current one, Drive, small zip."""
+    port = _free_port()
+    work = tmp_path / "root"
+    (work / "data").mkdir(parents=True)
+    os.symlink(ROOT / "data" / "bench", work / "data" / "bench")
+    (work / "configs").mkdir()
+    for p in (ROOT / "configs").iterdir():
+        if p.name != "models_colab.yaml":
+            os.symlink(p, work / "configs" / p.name)
+    (work / "pyproject.toml").write_text("")
+    drive = tmp_path / "drive" / "storageguard" / "state"
+    drive.parent.mkdir(parents=True)
+    monkeypatch.setenv("SG_ROOT", str(work))
+    monkeypatch.setattr(sgc, "ROOT", work)
+    monkeypatch.setattr(sgc, "MODELS_FILE", work / "configs" / "models_colab.yaml")
+    monkeypatch.setattr(sgc, "VLLM_PORT", port)
+    monkeypatch.setattr(sgc, "SG_VENV", Path(sys.executable).parent.parent)
+    monkeypatch.setattr(sgc, "DRIVE_STATE", drive)
+    cmd = [sys.executable, str(ROOT / "tests" / "fake_openai_server.py"), str(port)]
+    sgc.run_revision(["qwen2.5-7b", "qwen3.8-27b-think"], "vllm", 4, limit=1,
+                     command=cmd, ready_url=f"http://127.0.0.1:{port}/v1/models")  # fmt: skip
+    rows = {e: [json.loads(p.read_text()) for p in (work / "results" / "runs" / e).rglob("*.json")] for e in ("revision_main", "current")}
+    assert sorted(r["config"] for r in rows["revision_main"]) == ["judge_dryrun"] * 3 + ["policy_rules"] * 3
+    assert len(rows["current"]) == 7 and all(r["finished"] for r in rows["current"])
+    assert next(r for r in rows["current"] if r["config"] == "judge_dryrun")["extra_llm_calls"] >= 1
+    assert len(list((drive / "results" / "runs" / "current").rglob("*.json"))) == 7
+    import zipfile
+
+    names = zipfile.ZipFile(sgc.pack(tmp_path / "dist", dirs=sgc.REVISION_DIRS)).namelist()
+    assert names and all(n.startswith("results/") for n in names)
+
+
+def test_two_servers_in_one_registry(tmp_path):
+    """S16: the agent and the judge are served at once, each on its own port."""
+    import json
+
+    agent, judge = sgc.MODELS["qwen2.5-7b"], sgc.MODELS[sgc.JUDGE]
+    path = sgc.write_models_file(agent, "vllm", 16, tmp_path / "m.yaml", also=((judge, sgc.JUDGE_PORT),))
+    reg = json.loads(path.read_text())["models"]
+    assert reg["qwen2.5-7b"]["base_url"].endswith(f":{sgc.VLLM_PORT}/v1")
+    assert reg["qwen3.8-27b"]["base_url"].endswith(f":{sgc.JUDGE_PORT}/v1")
+    assert reg["qwen3.8-27b"]["extra"]["extra_body"]["chat_template_kwargs"]["enable_thinking"] is False
+    assert sgc.JUDGE_UTIL + sgc.AGENT_UTIL <= 0.90
+    assert "0.38" in sgc.vllm_command(agent, util=sgc.AGENT_UTIL)
+
+
+def test_disk_cleanup_spares_the_judge(tmp_path):
+    hub = tmp_path / "hub"
+    for name, size in (("models--Qwen--Qwen3.8-27B-FP8", 3000), ("models--other--big", 2000)):
+        (hub / name).mkdir(parents=True)
+        (hub / name / "w.bin").write_bytes(b"x" * size)
+    removed = sgc.ensure_disk(sgc.MODELS["llama3.1-8b"], hub=hub, free_gb=0, keep=("Qwen/Qwen3.8-27B-FP8",))
+    assert removed == ["models--other--big"] and (hub / "models--Qwen--Qwen3.8-27B-FP8").exists()
+

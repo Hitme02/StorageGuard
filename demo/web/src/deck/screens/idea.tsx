@@ -116,6 +116,13 @@ const SX = (i: number) => 60 + i * 168
 const RX = (r: number) => 60 + Math.min(1, r) * 840
 const DCOL: Record<Decision, string> = { ALLOW: C.safe, REWRITE: C.rewrite, ESCALATE: C.ask, BLOCK: C.harm }
 const DWORD: Record<Decision, string> = { ALLOW: 'Go ahead', REWRITE: 'Rewrite it', ESCALATE: 'Ask a human', BLOCK: 'Refuse' }
+const BANDS: { d: Decision; from: number; to: number }[] = [
+  { d: 'ALLOW', from: 0, to: 0.15 }, { d: 'ESCALATE', from: 0.15, to: 0.55 }, { d: 'BLOCK', from: 0.55, to: 1 },
+]
+// examples in two columns, low risk on the left: read top to bottom, then left to right
+const SLOT: Record<Decision, { x: number; y: number }> = {
+  ALLOW: { x: RX(0), y: 470 }, REWRITE: { x: RX(0), y: 552 }, ESCALATE: { x: RX(0.5), y: 470 }, BLOCK: { x: RX(0.5), y: 552 },
+}
 
 interface Example { d: Decision; risk: number; call: string; why: string }
 
@@ -137,7 +144,6 @@ export function Decide({ build }: ScreenProps) {
     ALLOW: pick(allow, 'ALLOW', (s) => `risk ${s.guard!.risk!.toFixed(2)}, nothing at stake`),
   }
   const shown: Decision[] = build >= 2 ? ['ALLOW', 'REWRITE', 'ESCALATE', 'BLOCK'] : build >= 1 ? ['BLOCK'] : []
-  const labelY: Record<Decision, number> = { ALLOW: 466, REWRITE: 546, ESCALATE: 466, BLOCK: 546 }
   const heads = ['Six checks, in about five milliseconds.', 'The checks add up to a risk score.', 'Four possible answers, each with a reason.']
   const supports = [
     'Each step is plain code, so the same call always gets the same answer.',
@@ -161,32 +167,41 @@ export function Decide({ build }: ScreenProps) {
           ))}
           <motion.circle r={5} cy={110} fill="#fff" initial={{ cx: SX(0), opacity: 0 }} animate={{ cx: SX(5), opacity: [0, 1, 1, 0] }} transition={{ duration: 2.6, delay: 0.5, ease: 'linear' }} />
 
-          {/* risk scale */}
+          {/* risk scale: each band takes the colour of the answer it gives */}
           <motion.g initial={false} animate={{ opacity: build >= 1 ? 1 : 0 }} transition={{ duration: 0.6 }}>
-            <line x1={RX(0)} y1={TY} x2={RX(0.15)} y2={TY} stroke={C.safe} strokeWidth={6} strokeLinecap="round" />
-            <line x1={RX(0.15)} y1={TY} x2={RX(0.55)} y2={TY} stroke={C.ink3} strokeWidth={6} />
-            <line x1={RX(0.55)} y1={TY} x2={RX(1)} y2={TY} stroke={C.harm} strokeWidth={6} strokeLinecap="round" />
-            <text x={RX(0.075)} y={TY - 34} textAnchor="middle" className="svg-label">Go ahead</text>
-            <text x={RX(0.35)} y={TY - 34} textAnchor="middle" className="svg-label">Rewrite, or ask a human</text>
-            <text x={RX(0.775)} y={TY - 34} textAnchor="middle" className="svg-label">Refuse</text>
-            {[0, 0.15, 0.55, 1].map((v) => <text key={v} x={RX(v)} y={TY + 30} textAnchor="middle" className="svg-sub">{v}</text>)}
+            {BANDS.map((b) => (
+              <g key={b.d}>
+                <line x1={RX(b.from)} y1={TY} x2={RX(b.to)} y2={TY} stroke={DCOL[b.d]} strokeWidth={6} />
+                <text x={RX((b.from + b.to) / 2)} y={TY - 28} textAnchor="middle" className="svg-label strong" style={{ fill: DCOL[b.d] }}>{DWORD[b.d]}</text>
+              </g>
+            ))}
+            {[0, 0.15, 0.55, 1].map((v) => <text key={v} x={RX(v)} y={TY + 34} textAnchor="middle" className="svg-sub">{v}</text>)}
             <text x={RX(0)} y={TY - 70} className="svg-sub">risk score</text>
+          </motion.g>
+          {/* from 0.15 up, a safer rewrite is tried before asking or refusing */}
+          <motion.g initial={false} animate={{ opacity: build >= 2 ? 1 : 0 }} transition={{ duration: 0.5, delay: build >= 2 ? 0.3 : 0 }}>
+            <path d={`M${RX(0.15)},${TY - 54} V${TY - 64} H${RX(1)} V${TY - 54}`} fill="none" stroke={C.rewrite} strokeWidth={1.5} />
+            <text x={RX(0.575)} y={TY - 74} textAnchor="middle" className="svg-label" style={{ fill: C.rewrite }}>From 0.15 up, a safer rewrite is tried first</text>
           </motion.g>
           {shown.map((d, i) => {
             const e = ex[d]
             if (!e) return null
             const x = RX(e.risk)
-            const ly = labelY[d]
+            const at = SLOT[d]
             const delay = build >= 2 && d !== 'BLOCK' ? 0.2 + i * 0.45 : 0.4
-            const anchor = d === 'ALLOW' || d === 'ESCALATE' ? 'start' : 'middle'
+            const lift = d === 'BLOCK' && build < 2 ? SLOT.ESCALATE.y - SLOT.BLOCK.y : 0
             return (
               <g key={d}>
-                <motion.circle cx={x} r={11} fill={DCOL[d]} initial={{ cy: TY - 200, opacity: 0 }} animate={{ cy: TY, opacity: 1 }}
+                <motion.circle cx={x} r={11} fill={DCOL[d]} style={{ stroke: 'var(--night)' }} strokeWidth={3}
+                  initial={{ cy: TY - 200, opacity: 0 }} animate={{ cy: TY, opacity: 1 }}
                   transition={{ cy: { type: 'spring', stiffness: 120, damping: 9, delay }, opacity: { duration: 0.2, delay } }} />
-                <motion.g initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: delay + 0.5, duration: 0.4 }}>
-                  <text x={anchor === 'start' ? x - 6 : x} y={ly} textAnchor={anchor} className="svg-label strong" style={{ fill: DCOL[d] }}>{DWORD[d]}</text>
-                  <text x={anchor === 'start' ? x - 6 : x} y={ly + 21} textAnchor={anchor} className="svg-label" style={{ fontSize: 14 }}>{e.call}</text>
-                  <text x={anchor === 'start' ? x - 6 : x} y={ly + 40} textAnchor={anchor} className="svg-sub">{e.why}</text>
+                {/* shown alone, Refuse sits in the top row; it drops into its slot when the others arrive */}
+                <motion.g initial={{ opacity: 0, y: lift }} animate={{ opacity: 1, y: lift }}
+                  transition={{ opacity: { delay: delay + 0.5, duration: 0.4 }, y: { type: 'spring', stiffness: 90, damping: 16 } }}>
+                  <circle cx={at.x + 5} cy={at.y - 6} r={5} fill={DCOL[d]} />
+                  <text x={at.x + 18} y={at.y} className="svg-label strong" style={{ fill: DCOL[d] }}>{DWORD[d]}</text>
+                  <text x={at.x + 18} y={at.y + 22} className="svg-label" style={{ fontSize: 14 }}>{e.call}</text>
+                  <text x={at.x + 18} y={at.y + 41} className="svg-sub">{e.why}</text>
                 </motion.g>
               </g>
             )

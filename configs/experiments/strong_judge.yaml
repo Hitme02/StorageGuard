@@ -1,0 +1,10 @@
+# Study S16 (DECISIONS.md section 12): B3 and B6 with a strong, separate judge on the main study's agents.
+# Same models, split and runs as `main`, so every episode pairs with the recorded B4 episode of the same task/run.
+# Needs both models served at once (`python colab/sg_colab.py strongjudge`).
+name: strong_judge
+split: test
+models: [qwen2.5-7b, llama3.1-8b, ministral-3-8b]
+configs: [llm_judge, judge_dryrun]
+runs: 3
+max_steps: 30
+judge_model: qwen3.8-27b

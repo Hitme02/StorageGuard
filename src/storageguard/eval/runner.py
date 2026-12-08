@@ -171,6 +171,8 @@ async def run_experiment(exp: dict[str, Any], split: str | None = None, limit: i
             clients[model] = make_client(sp, cache)
             sems.setdefault(sp.base_url, asyncio.Semaphore(sp.concurrency))
     sems["scripted"] = asyncio.Semaphore(8)
+    # S16: an experiment may name a separate judge model for B3/B6 (default: the agent's own model judges)
+    judge = make_client(specs[exp["judge_model"]], cache) if needs_llm and exp.get("judge_model") else None
     workers = max([8, *(specs[m].concurrency for m in clients)]) + 4
     asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(max_workers=workers))
     done = 0
@@ -183,7 +185,7 @@ async def run_experiment(exp: dict[str, Any], split: str | None = None, limit: i
         async with sem:
             try:
                 row = await asyncio.to_thread(
-                    run_one, task, key.model, key.config, key.run, clients.get(key.model), None, guard_cfg,
+                    run_one, task, key.model, key.config, key.run, clients.get(key.model), judge, guard_cfg,
                     key.path(root), exp.get("max_steps", MAX_STEPS), sp.context_chars if sp else 36000)  # fmt: skip
             except Exception as exc:  # noqa: BLE001 - one broken episode must not kill a long run
                 row = {"error": repr(exc), "task_id": task.id, "model": key.model, "config": key.config}
